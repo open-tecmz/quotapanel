@@ -17,6 +17,7 @@
             <a-radio-group :value="appStore.locale" button-style="solid" @change="onLocaleChange">
               <a-radio-button value="zh">中文</a-radio-button>
               <a-radio-button value="en">English</a-radio-button>
+              <a-radio-button value="ru">Русский</a-radio-button>
             </a-radio-group>
           </div>
         </div>
@@ -166,7 +167,7 @@ async function loadSettings() {
   }
 }
 
-async function doLocale(locale: 'zh' | 'en') {
+async function doLocale(locale: 'zh' | 'en' | 'ru') {
   await appStore.setLocale(locale)
 }
 
@@ -175,7 +176,7 @@ async function doTheme(dark: boolean) {
 }
 
 function onLocaleChange(event: RadioChangeEvent) {
-  doLocale(event.target.value as 'zh' | 'en')
+  doLocale(event.target.value as 'zh' | 'en' | 'ru')
 }
 
 function onThemeChange(event: RadioChangeEvent) {
@@ -270,7 +271,7 @@ onMounted(async () => {
       sidebar: read('.app-sidebar', 'backgroundColor'),
     }
   })
-  testActionSet('QuotaSetting.setLocale', (params: unknown) => doLocale((params as { locale: 'zh' | 'en' }).locale))
+  testActionSet('QuotaSetting.setLocale', (params: unknown) => doLocale((params as { locale: 'zh' | 'en' | 'ru' }).locale))
   testActionSet('QuotaSetting.setTheme', (params: unknown) => doTheme((params as { dark: boolean }).dark))
   testActionSet('QuotaSetting.setCloseAction', (params: unknown) =>
     doCloseAction((params as { action: string }).action)

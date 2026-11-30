@@ -5,4 +5,5 @@ type Locale string
 const (
 	LocaleZH Locale = "zh"
 	LocaleEN Locale = "en"
+	LocaleRU Locale = "ru"
 )

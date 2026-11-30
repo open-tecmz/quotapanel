@@ -1,5 +1,5 @@
 import { createI18n } from 'vue-i18n'
-import { en as quotaPkgEn, zh as quotaPkgZh } from '@quotapanel/quota/src/locales'
+import { en as quotaPkgEn, zh as quotaPkgZh, ru as quotaPkgRu } from '@quotapanel/quota/src/locales'
 import { messages } from '../locales'
 
 export const i18n = createI18n({
@@ -11,3 +11,4 @@ export const i18n = createI18n({
 
 i18n.global.mergeLocaleMessage('zh', quotaPkgZh)
 i18n.global.mergeLocaleMessage('en', quotaPkgEn)
+i18n.global.mergeLocaleMessage('ru', quotaPkgRu)

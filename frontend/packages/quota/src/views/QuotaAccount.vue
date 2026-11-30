@@ -577,7 +577,7 @@ onMounted(() => {
   testActionSet('QuotaAccount.renderScreenshot', (params: unknown) => {
     const { id } = params as { id: number }
     const account = accounts.value.find((item) => item.id === id)
-    if (!account) throw new Error('账号不存在')
+    if (!account) throw new Error('Account not found')
     return renderCardScreenshot(account, snapshots.value[id], appStore.locale, {
       website: website.value,
     })
@@ -606,7 +606,7 @@ onMounted(() => {
   testActionSet('QuotaAccount.openDetail', (params: unknown) => {
     const { id } = params as { id: number }
     const account = accounts.value.find((item) => item.id === id)
-    if (!account) throw new Error('账号不存在')
+    if (!account) throw new Error('Account not found')
     doDetail(account)
     return true
   })
