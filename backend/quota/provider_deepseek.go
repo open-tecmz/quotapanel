@@ -14,7 +14,7 @@ func init() { Register(deepseekProvider{}) }
 type deepseekProvider struct{}
 
 func (deepseekProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "deepseek", Name: "DeepSeek API", Description: "查询 DeepSeek 开放平台余额（不包含网页聊天套餐）", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "sk-...", DocsURL: "https://api-docs.deepseek.com/api/get-user-balance"}
+	return ProviderInfo{ID: "deepseek", Name: "DeepSeek API", Description: "Shows the DeepSeek platform balance (excludes web chat plans)", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "sk-...", DocsURL: "https://api-docs.deepseek.com/api/get-user-balance"}
 }
 
 type deepseekBalance struct {
@@ -37,18 +37,18 @@ func queryDeepseek(qc *QueryContext, apiBase string) (*Snapshot, error) {
 		return nil, err
 	}
 	if len(resp.BalanceInfos) == 0 {
-		return nil, fmt.Errorf("DeepSeek 未返回余额数据")
+		return nil, fmt.Errorf("DeepSeek returned no balance data")
 	}
-	snap := &Snapshot{Provider: "deepseek", Plan: "API 余额", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "deepseek", Plan: "API balance", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	if !resp.IsAvailable {
 		snap.Status = "exceeded"
 	}
 	for _, b := range resp.BalanceInfos {
 		currency := strings.TrimSpace(b.Currency)
-		snap.Balances = append(snap.Balances, Stat{Label: "可用余额", Value: money(b.Total, currency)})
+		snap.Balances = append(snap.Balances, Stat{Label: "Available balance", Value: money(b.Total, currency)})
 		snap.Stats = append(snap.Stats,
-			Stat{Label: "赠送余额", Value: money(b.Granted, currency), Muted: true},
-			Stat{Label: "充值余额", Value: money(b.ToppedUp, currency), Muted: true},
+			Stat{Label: "Granted balance", Value: money(b.Granted, currency), Muted: true},
+			Stat{Label: "Topped-up balance", Value: money(b.ToppedUp, currency), Muted: true},
 		)
 		if n, err := strconv.ParseFloat(b.Total, 64); err == nil && n <= 0 {
 			snap.Status = "exceeded"
