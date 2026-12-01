@@ -11,7 +11,14 @@ import {
 } from './format'
 import { drawBrandLogo } from './brandLogo'
 
-type Locale = 'zh' | 'en'
+type Locale = 'zh' | 'en' | 'ru'
+
+// tr picks a localized string for the active locale (zh is the default).
+function tr(locale: Locale, en: string, zh: string, ru: string): string {
+  if (locale === 'en') return en
+  if (locale === 'ru') return ru
+  return zh
+}
 
 export interface ShareImageOptions {
   /** 页脚展示的官网地址（来自 setting.getAppConfig.website）。 */
@@ -176,14 +183,16 @@ function statusInfo(status: string | undefined, locale: Locale) {
           ? 'exceeded'
           : 'unknown'
   const labels =
-    locale === 'en'
-      ? { ok: 'Normal', warning: 'Nearly exhausted', exceeded: 'Exceeded', unknown: 'Unknown' }
-      : {
-          ok: statusLabel('ok'),
-          warning: statusLabel('warning'),
-          exceeded: statusLabel('exceeded'),
-          unknown: statusLabel(undefined),
-        }
+    locale === 'ru'
+      ? { ok: 'Норма', warning: 'Почти исчерпано', exceeded: 'Исчерпано', unknown: 'Неизвестно' }
+      : locale === 'en'
+        ? { ok: 'Normal', warning: 'Nearly exhausted', exceeded: 'Exceeded', unknown: 'Unknown' }
+        : {
+            ok: statusLabel('ok'),
+            warning: statusLabel('warning'),
+            exceeded: statusLabel('exceeded'),
+            unknown: statusLabel(undefined),
+          }
   const colors = {
     ok: { fg: palette.primaryHover, bg: 'rgba(1, 139, 141, 0.10)' },
     warning: { fg: palette.warningText, bg: 'rgba(245, 158, 11, 0.16)' },
@@ -196,7 +205,7 @@ function statusInfo(status: string | undefined, locale: Locale) {
 // Public images keep a fixed label: raw provider errors may embed keys, account
 // identifiers or page addresses, which do not belong in a shared screenshot.
 function failureLabel(locale: Locale): string {
-  return locale === 'en' ? 'Query failed' : '查询失败'
+  return tr(locale, 'Query failed', '查询失败', 'Запрос не удался')
 }
 
 // A compact pill keeps the short label from looking like an empty full-width
@@ -236,7 +245,7 @@ function drawStatusPill(
 }
 
 function staleLabel(locale: Locale): string {
-  return locale === 'en' ? 'Outdated' : '数据过期'
+  return tr(locale, 'Outdated', '数据过期', 'Устарело')
 }
 
 function drawStalePill(ctx: CanvasRenderingContext2D, right: number, centerY: number, locale: Locale): number {
@@ -325,26 +334,28 @@ function drawHeader(
   text(ctx, 'QuotaPanel', 68, 44, 200, 14, palette.text, 700)
   text(ctx, formatDateTime(new Date().toISOString()), width - 32, 44, 170, 10, palette.soft, 400, 'right')
 
-  const title = locale === 'en' ? 'My AI subscriptions' : '我的 AI 订阅额度'
+  const title = tr(locale, 'My AI subscriptions', '我的 AI 订阅额度', 'Мои квоты AI')
   text(ctx, title, 32, 100, width - 64, 26, palette.text, 750)
 
-  const subtitle =
-    locale === 'en'
-      ? `${accounts.length} subscriptions · Quota updated ${latestUpdate(snapshots)}`
-      : `${accounts.length} 个订阅 · 额度更新于 ${latestUpdate(snapshots)}`
+  const subtitle = tr(
+    locale,
+    `${accounts.length} subscriptions · Quota updated ${latestUpdate(snapshots)}`,
+    `${accounts.length} 个订阅 · 额度更新于 ${latestUpdate(snapshots)}`,
+    `${accounts.length} подписок · квоты обновлены ${latestUpdate(snapshots)}`,
+  )
   text(ctx, subtitle, 32, 126, width - 64, 11, palette.muted)
 
   const counts = countStatuses(accounts, snapshots)
   let x = 32
   const y = 146
   const chips: Array<[string, number, string]> = [
-    [locale === 'en' ? 'Subscriptions' : '订阅', counts.total, palette.soft],
-    [locale === 'en' ? 'Normal' : '正常', counts.ok, palette.primary],
-    [locale === 'en' ? 'Nearly exhausted' : '即将用尽', counts.warning, palette.warning],
-    [locale === 'en' ? 'Exceeded' : '已超限', counts.exceeded, palette.danger],
+    [tr(locale, 'Subscriptions', '订阅', 'Подписки'), counts.total, palette.soft],
+    [tr(locale, 'Normal', '正常', 'Норма'), counts.ok, palette.primary],
+    [tr(locale, 'Nearly exhausted', '即将用尽', 'Почти исчерпано'), counts.warning, palette.warning],
+    [tr(locale, 'Exceeded', '已超限', 'Исчерпано'), counts.exceeded, palette.danger],
   ]
   if (counts.unknown > 0) {
-    chips.push([locale === 'en' ? 'Unknown' : '未知', counts.unknown, palette.soft])
+    chips.push([tr(locale, 'Unknown', '未知', 'Неизвестно'), counts.unknown, palette.soft])
   }
   for (const [label, count, color] of chips) {
     const widthOfChip = drawChip(ctx, x, y, label, count, color)
@@ -388,7 +399,7 @@ function drawLongCard(
 
   const status = snapshot
     ? statusInfo(resolveSnapshotStatus(snapshot), locale)
-    : { label: locale === 'en' ? 'Not checked' : '未查询', fg: palette.soft, bg: palette.neutralSoft }
+    : { label: tr(locale, 'Not checked', '未查询', 'Не проверено'), fg: palette.soft, bg: palette.neutralSoft }
   ctx.font = font(9, 600)
   const statusWidth = ctx.measureText(status.label).width + 16
   const staleWidth = snapshot?.stale ? ctx.measureText(staleLabel(locale)).width + 14 + 6 : 0
@@ -409,7 +420,7 @@ function drawLongCard(
   if (!snapshot) {
     text(
       ctx,
-      locale === 'en' ? 'Refresh to check quota' : '点击刷新查询额度',
+      tr(locale, 'Refresh to check quota', '点击刷新查询额度', 'Обновите, чтобы проверить квоты'),
       x + width / 2,
       rowY + 10,
       width - 24,
@@ -466,7 +477,7 @@ function drawLongCard(
   if (!hasSnapshotData(snapshot) && !snapshot.error) {
     text(
       ctx,
-      locale === 'en' ? 'No quota data' : '暂无额度信息',
+      tr(locale, 'No quota data', '暂无额度信息', 'Нет данных о квотах'),
       x + width / 2,
       rowY + 10,
       width - 24,
@@ -483,7 +494,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, width: number, footerTop: num
   drawBrandMark(ctx, 32, footerTop + 18, 24)
   text(
     ctx,
-    locale === 'en' ? 'Generated with QuotaPanel' : '使用 QuotaPanel 生成',
+    tr(locale, 'Generated with QuotaPanel', '使用 QuotaPanel 生成', 'Создано в QuotaPanel'),
     64,
     footerTop + 26,
     width - 96,
@@ -494,7 +505,7 @@ function drawFooter(ctx: CanvasRenderingContext2D, width: number, footerTop: num
   text(ctx, website, 64, footerTop + 42, width - 96, 9.5, palette.soft)
   text(
     ctx,
-    locale === 'en' ? 'Free · Open source · Multi-provider quota tracker' : '免费 · 开源 · 多平台订阅额度管理',
+    tr(locale, 'Free · Open source · Multi-provider quota tracker', '免费 · 开源 · 多平台订阅额度管理', 'Бесплатно · Открытый код · Квоты многих провайдеров'),
     width - 32,
     footerTop + 34,
     320,
@@ -547,7 +558,7 @@ export function renderShareImage(
   if (accounts.length === 0) {
     text(
       ctx,
-      locale === 'en' ? 'No subscriptions yet' : '暂无订阅',
+      tr(locale, 'No subscriptions yet', '暂无订阅', 'Подписок пока нет'),
       width / 2,
       220,
       width - 64,
@@ -624,7 +635,7 @@ export function renderCardScreenshot(
 
   const status = snapshot
     ? statusInfo(resolveSnapshotStatus(snapshot), locale)
-    : { label: locale === 'en' ? 'Not checked' : '未查询', fg: palette.soft, bg: palette.neutralSoft }
+    : { label: tr(locale, 'Not checked', '未查询', 'Не проверено'), fg: palette.soft, bg: palette.neutralSoft }
   fillRound(ctx, cardWidth - 104, 22, 86, 26, 13, status.bg)
   text(ctx, status.label, cardWidth - 61, 35, 76, 12, status.fg, 500, 'center')
 
@@ -635,7 +646,7 @@ export function renderCardScreenshot(
   if (!snapshot) {
     text(
       ctx,
-      locale === 'en' ? 'Refresh to check quota' : '点击刷新查询额度',
+      tr(locale, 'Refresh to check quota', '点击刷新查询额度', 'Обновите, чтобы проверить квоты'),
       16,
       y + 10,
       cardWidth - 32,
@@ -664,7 +675,7 @@ export function renderCardScreenshot(
           fillRound(ctx, 16, y + 11, (barWidth * percent) / 100, 6, 3, statusColor(window.status))
         }
         if (hasResetTime(window.resetAt)) {
-          const resetLabel = locale === 'en' ? 'Resets' : '重置时间'
+          const resetLabel = tr(locale, 'Resets', '重置时间', 'Сброс')
           text(ctx, `${resetLabel}：${window.resetAt}`, 16, y + 27, barWidth, 10, palette.soft)
         }
         y += 39
@@ -679,7 +690,7 @@ export function renderCardScreenshot(
         y += 18
       }
     } else if (!snapshot.error) {
-      text(ctx, locale === 'en' ? 'No quota data' : '暂无额度信息', 16, y + 10, cardWidth - 32, 12, palette.soft)
+      text(ctx, tr(locale, 'No quota data', '暂无额度信息', 'Нет данных о квотах'), 16, y + 10, cardWidth - 32, 12, palette.soft)
     }
     if (snapshot.error) {
       drawFailureNotice(ctx, 16, y + 11, locale, 12)
@@ -689,10 +700,10 @@ export function renderCardScreenshot(
 
   line(ctx, 16, cardFooterTop, cardWidth - 16)
   const time = !snapshot
-    ? `${locale === 'en' ? 'Account updated' : '账号更新于'} ${formatDateTime(account.updatedAt)}`
+    ? `${tr(locale, 'Account updated', '账号更新于', 'Аккаунт обновлён')} ${formatDateTime(account.updatedAt)}`
     : snapshot.error && !snapshot.stale
-      ? `${locale === 'en' ? 'Query failed at' : '查询失败于'} ${formatDateTime(snapshot.updatedAt)}`
-      : `${locale === 'en' ? 'Quota updated' : '额度更新于'} ${formatDateTime(snapshot.updatedAt)}`
+      ? `${tr(locale, 'Query failed at', '查询失败于', 'Запрос не удался в')} ${formatDateTime(snapshot.updatedAt)}`
+      : `${tr(locale, 'Quota updated', '额度更新于', 'Квоты обновлены')} ${formatDateTime(snapshot.updatedAt)}`
   const timeText = snapshot?.stale ? `${time} · ${staleLabel(locale)}` : time
   text(ctx, timeText, 16, cardFooterTop + 20, cardWidth - 32, 11, snapshot?.stale ? palette.muted : palette.soft)
   ctx.restore()
@@ -701,7 +712,7 @@ export function renderCardScreenshot(
   drawBrandMark(ctx, padding, footerTop + 14, 20)
   text(
     ctx,
-    locale === 'en' ? 'Generated with QuotaPanel' : '使用 QuotaPanel 生成',
+    tr(locale, 'Generated with QuotaPanel', '使用 QuotaPanel 生成', 'Создано в QuotaPanel'),
     padding + 28,
     footerTop + 19,
     width - padding * 2 - 28,

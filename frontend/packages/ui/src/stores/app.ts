@@ -6,7 +6,7 @@ import { i18n } from '../plugins/i18n'
 export type { UserInfo }
 
 export const useAppStore = defineStore('app', () => {
-  const locale = ref<'zh' | 'en'>('zh')
+  const locale = ref<'zh' | 'en' | 'ru'>('zh')
   const isDark = ref(false)
   const userInfo = ref<UserInfo | null>(null)
 
@@ -21,7 +21,7 @@ export const useAppStore = defineStore('app', () => {
 
   const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params || {})
 
-  const setLocale = async (nextLocale: 'zh' | 'en') => {
+  const setLocale = async (nextLocale: 'zh' | 'en' | 'ru') => {
     locale.value = nextLocale
     i18n.global.locale.value = nextLocale
     try {
@@ -48,7 +48,7 @@ export const useAppStore = defineStore('app', () => {
     try {
       const localeVal = await main.Call('setting.getLocale')
       if (localeVal) {
-        const loc = localeVal as 'zh' | 'en'
+        const loc = localeVal as 'zh' | 'en' | 'ru'
         locale.value = loc
         i18n.global.locale.value = loc
       }

@@ -265,8 +265,11 @@ func (a *App) onBeforeClose(ctx context.Context) (prevent bool) {
 
 // statusBarLabels returns the menu bar right-click menu labels, following the app locale.
 func (a *App) statusBarLabels() platform.StatusBarLabels {
-	if quota.Locale() == "en" {
+	switch quota.Locale() {
+	case "en":
 		return platform.StatusBarLabels{Show: "Show Window", Restart: "Restart", Quit: "Quit"}
+	case "ru":
+		return platform.StatusBarLabels{Show: "Показать окно", Restart: "Перезапустить", Quit: "Выход"}
 	}
 	return platform.StatusBarLabels{Show: "显示界面", Restart: "重启", Quit: "退出"}
 }

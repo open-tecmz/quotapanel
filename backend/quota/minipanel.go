@@ -87,7 +87,8 @@ type miniTexts struct {
 }
 
 func miniTextsFor(locale string) miniTexts {
-	if strings.HasPrefix(strings.ToLower(locale), "en") {
+	switch {
+	case strings.HasPrefix(strings.ToLower(locale), "en"):
 		return miniTexts{
 			Refresh:        "Refresh",
 			Open:           "Open",
@@ -102,6 +103,21 @@ func miniTextsFor(locale string) miniTexts {
 			StatusUnknown:  "Unknown",
 			Stale:          "Outdated",
 			More:           "%d more",
+		}
+	case strings.HasPrefix(strings.ToLower(locale), "ru"):
+		return miniTexts{
+			Refresh:        "Обновить",
+			Open:           "Открыть окно",
+			Empty:          "Подписок пока нет",
+			EmptyHint:      "Нажмите «Открыть окно», чтобы добавить первую подписку",
+			NotQueried:     "Не проверено",
+			UpdatedPrefix:  "Обновлено ",
+			AutoRefresh:    "Автообновление каждые 5 минут",
+			StatusOk:       "Норма",
+			StatusWarning:  "Почти исчерпано",
+			StatusExceeded: "Превышено",
+			StatusUnknown:  "Неизвестно",
+			More:           "ещё %d",
 		}
 	}
 	return miniTexts{
