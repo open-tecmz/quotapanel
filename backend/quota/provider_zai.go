@@ -10,7 +10,7 @@ func init() { Register(zaiProvider{}) }
 type zaiProvider struct{}
 
 func (zaiProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "zai", Name: "Z.ai Coding Plan", Description: "查询 GLM Coding Plan 的滚动及每周用量", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "请输入 Z.ai API Key", DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "zai", Name: "Z.ai Coding Plan", Description: "Shows rolling and weekly GLM Coding Plan windows (including credit limits)", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "Enter Z.ai API Key", DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type zaiQuota struct {
@@ -39,14 +39,14 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		if kind == "" {
 			kind = v.Name
 		}
-		if kind != "TOKENS_LIMIT" && kind != "TIME_LIMIT" {
+		if kind != "TOKENS_LIMIT" && kind != "TIME_LIMIT" && kind != "CREDIT_LIMIT" {
 			continue
 		}
-		key, label := "session", "滚动窗口"
+		key, label := "session", "Rolling window"
 		percent := v.Percentage
 		detail := ""
 		if kind == "TIME_LIMIT" {
-			key, label = "search", "联网搜索"
+			key, label = "search", "Web search"
 			if v.Usage > 0 {
 				percent = v.CurrentValue / v.Usage * 100
 			}
@@ -56,6 +56,13 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 			key, label, ok = zaiWindow(v.Unit, v.Number)
 			if !ok {
 				continue
+			}
+			// Credit limits: fall back to a computed percentage when not provided.
+			if kind == "CREDIT_LIMIT" && v.Usage > 0 && percent <= 0 && v.CurrentValue > 0 {
+				percent = v.CurrentValue / v.Usage * 100
+			}
+			if kind == "CREDIT_LIMIT" && v.Usage > 0 {
+				detail = fmt.Sprintf("%.0f / %.0f", v.CurrentValue, v.Usage)
 			}
 		}
 		percent = max(0, min(100, percent))
@@ -68,7 +75,7 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: detail, ResetAt: formatEpochMillis(v.NextResetTime)})
 	}
 	if len(snap.Windows) == 0 {
-		return nil, fmt.Errorf("Z.ai 未返回 Coding Plan 额度")
+		return nil, fmt.Errorf("Z.ai returned no Coding Plan quota")
 	}
 	return snap, nil
 }
@@ -90,7 +97,7 @@ func zaiWindow(unit, count float64) (string, string, bool) {
 		return "", "", false
 	}
 	if days >= 1 {
-		return "weekly", "长期窗口", true
+		return "weekly", "Long-term window", true
 	}
-	return "session", "滚动窗口", true
+	return "session", "Rolling window", true
 }
