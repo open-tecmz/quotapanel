@@ -99,6 +99,7 @@ func (a *App) startup(ctx context.Context) {
 		cfg = config.DefaultConfig()
 	}
 	a.config = cfg
+	quota.SetLocale(cfg.Locale)
 
 	env := runtime.Environment(ctx)
 	var globalLogDir string
@@ -146,7 +147,7 @@ func (a *App) shutdown(ctx context.Context) {
 // ─── 设置相关（私有，供 Call 调用）──────────────────────────────────────────
 
 func (a *App) getLocale() string {
-	return a.config.Locale
+	return quota.Locale()
 }
 
 func (a *App) selectDirectory() (string, error) {
@@ -264,7 +265,7 @@ func (a *App) onBeforeClose(ctx context.Context) (prevent bool) {
 
 // statusBarLabels returns the menu bar right-click menu labels, following the app locale.
 func (a *App) statusBarLabels() platform.StatusBarLabels {
-	if a.config.Locale == "en" {
+	if quota.Locale() == "en" {
 		return platform.StatusBarLabels{Show: "Show Window", Restart: "Restart", Quit: "Quit"}
 	}
 	return platform.StatusBarLabels{Show: "显示界面", Restart: "重启", Quit: "退出"}
@@ -912,7 +913,7 @@ func (a *App) callCommon(name string, decode func(interface{}) error) (interface
 		return nil, nil, true
 
 	case "setting.getLocale":
-		return a.config.Locale, nil, true
+		return quota.Locale(), nil, true
 
 	case "setting.setLocale":
 		var p struct {
@@ -923,7 +924,12 @@ func (a *App) callCommon(name string, decode func(interface{}) error) (interface
 		}
 		a.config.Locale = p.Locale
 		err := a.store.Save(a.config)
+		quota.SetLocale(p.Locale)
 		a.updateStatusBarMenu()
+		// 用新语言重新查询一次额度，让卡片与详情里的供应商文案同步切换；
+		// 排队执行，等当前查询结束后再跑，避免语言切换恰好撞上轮询时被丢弃。
+		// 失败时沿用已有的过期数据保留逻辑，不会清空上次结果。
+		go a.refreshQuotasAfterLocaleChange()
 		return nil, err, true
 
 	case "setting.showWindow":

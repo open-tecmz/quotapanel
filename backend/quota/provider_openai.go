@@ -12,7 +12,7 @@ func init() { Register(openaiProvider{}) }
 type openaiProvider struct{}
 
 func (openaiProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "openai-api", Name: "OpenAI API", Description: "使用组织 Admin Key 查询近 30 天 API 费用；不包含 ChatGPT Plus/Pro 或 Codex 订阅额度", Mode: ModeAPI, KeyLabel: "Admin API Key", KeyHint: "sk-admin-...", DocsURL: "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs"}
+	return ProviderInfo{ID: "openai-api", Name: "OpenAI API", Description: T("使用组织 Admin Key 查询近 30 天 API 费用；不包含 ChatGPT Plus/Pro 或 Codex 订阅额度", "Uses an organization Admin Key to query the last 30 days of API spend; does not include ChatGPT Plus/Pro or Codex subscription quotas"), Mode: ModeAPI, KeyLabel: "Admin API Key", KeyHint: "sk-admin-...", DocsURL: "https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs"}
 }
 
 type openaiCostsResponse struct {
@@ -42,9 +42,9 @@ func (openaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 			}
 		}
 	}
-	summary := "近 30 天组织 API 费用；不代表订阅剩余额度"
+	summary := T("近 30 天组织 API 费用；不代表订阅剩余额度", "Organization API spend over the last 30 days; not a subscription remaining quota")
 	if resp.HasMore {
-		summary = "费用结果尚有更多页面，当前显示部分数据"
+		summary = T("费用结果尚有更多页面，当前显示部分数据", "More cost pages are available; showing partial data")
 	}
-	return &Snapshot{Provider: "openai-api", Plan: "组织 API 费用", Status: "active", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{{Label: "近 30 天费用", Value: fmt.Sprintf("$%.2f", total)}}, Summary: summary, UpdatedAt: now()}, nil
+	return &Snapshot{Provider: "openai-api", Plan: T("组织 API 费用", "Organization API spend"), Status: "active", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{{Label: T("近 30 天费用", "Last 30 days"), Value: fmt.Sprintf("$%.2f", total)}}, Summary: summary, UpdatedAt: now()}, nil
 }

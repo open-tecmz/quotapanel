@@ -1,8 +1,9 @@
 ## [unreleased]
 
+- 优化：切换英文后，供应商说明、额度字段与查询提示全部跟随语言切换；原本只有英文的 DeepSeek、OpenRouter、Z.ai 也补齐了中文，Windows / Linux 窗口按钮与登录入口同样跟随语言
 - 新增：OpenRouter 额度卡片新增「可用余额」，用账户额度减去累计用量，直接显示剩余信用额度
 - 新增：Z.ai Coding Plan 支持信用额度（CREDIT_LIMIT）窗口，明细显示「已用 / 总额度」，未返回百分比时按比例自动计算
-- 优化：DeepSeek、OpenRouter、Z.ai 的供应商说明与额度字段标签改为英文
+- 优化：DeepSeek、OpenRouter、Z.ai 的供应商说明与额度字段标签支持中英双语
 - 新增：额度来源新增 11 个——Antigravity、阿里云 Coding Plan、Qwen Cloud、Cline Pass、Synthetic、Factory Droid、Warp、IBM Bob、DevPass、Codebuff 与 Chutes，都能在额度页直接添加
 - 优化：同一供应商下重复添加相同 Key 的账号会被拦下并提示已存在，不再出现两份相同账号一起刷新
 - 优化：查询遇到供应商限流（HTTP 429 / 503）会按服务端给出的等待时间自动重试一次；定时刷新在账号之间拉开间隔，降低集中请求触发限流的概率

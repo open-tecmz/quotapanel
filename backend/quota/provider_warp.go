@@ -16,10 +16,10 @@ func (warpProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "warp",
 		Name:        "Warp",
-		Description: "查询 Warp 的月度请求额度与赠送额度",
+		Description: T("查询 Warp 的月度请求额度与赠送额度", "Queries Warp monthly request quota and bonus grants"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
-		KeyHint:     "请输入 Warp API Key",
+		KeyHint:     T("请输入 Warp API Key", "Enter Warp API Key"),
 		DocsURL:     "https://www.warp.dev",
 	}
 }
@@ -93,7 +93,7 @@ func (warpProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("缺少账号信息")
+		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
 	}
 	osName := runtime.GOOS
 	if osName == "" {
@@ -126,32 +126,32 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 	var resp warpResponse
 	if err := httpPostJSON(strings.TrimRight(base, "/")+"/graphql/v2?op=GetRequestLimitInfo", headers, body, &resp); err != nil {
 		if strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "HTTP 403") {
-			return nil, fmt.Errorf("Warp API Key 无效或已过期")
+			return nil, fmt.Errorf("%s", T("Warp API Key 无效或已过期", "Warp API key is invalid or expired"))
 		}
 		return nil, err
 	}
 	if len(resp.Errors) > 0 {
 		message := strings.TrimSpace(resp.Errors[0].Message)
 		if strings.Contains(strings.ToLower(message), "unauthorized") || strings.Contains(strings.ToLower(message), "authentication") {
-			return nil, fmt.Errorf("Warp API Key 无效或已过期")
+			return nil, fmt.Errorf("%s", T("Warp API Key 无效或已过期", "Warp API key is invalid or expired"))
 		}
 		if message == "" {
-			message = "GraphQL 请求失败"
+			message = T("GraphQL 请求失败", "GraphQL request failed")
 		}
-		return nil, fmt.Errorf("Warp 查询失败: %s", truncateText(message, 200))
+		return nil, fmt.Errorf(T("Warp 查询失败: %s", "Warp query failed: %s"), truncateText(message, 200))
 	}
 	user := resp.Data.User
 	if user.TypeName != "" && user.TypeName != "UserOutput" {
-		return nil, fmt.Errorf("Warp 返回了未预期的用户类型，无法解析额度")
+		return nil, fmt.Errorf("%s", T("Warp 返回了未预期的用户类型，无法解析额度", "Warp returned an unexpected user type; cannot parse the quota"))
 	}
 	info := user.User.RequestLimitInfo
 	if info == nil {
-		return nil, fmt.Errorf("Warp 未返回请求额度信息")
+		return nil, fmt.Errorf("%s", T("Warp 未返回请求额度信息", "Warp returned no request quota information"))
 	}
 
 	snap := &Snapshot{Provider: "warp", Plan: "Warp", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	if info.IsUnlimited {
-		snap.Stats = append(snap.Stats, Stat{Label: "请求额度", Value: "不限量"})
+		snap.Stats = append(snap.Stats, Stat{Label: T("请求额度", "Request quota"), Value: T("不限量", "Unlimited")})
 	} else if info.RequestLimit != nil && *info.RequestLimit > 0 {
 		used := 0.0
 		if info.RequestsUsed != nil {
@@ -160,7 +160,7 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 		percent := percentFromUsed(used, float64(*info.RequestLimit))
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "monthly",
-			Label:   "月度请求",
+			Label:   T("月度请求", "Monthly requests"),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
 			Detail:  fmt.Sprintf("%.0f / %.0f", used, float64(*info.RequestLimit)),
@@ -182,11 +182,11 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 		}
 	}
 	if len(grants) > 0 && (granted > 0 || remaining > 0) {
-		snap.Stats = append(snap.Stats, Stat{Label: "赠送额度", Value: fmt.Sprintf("剩余 %.0f / %.0f", remaining, granted)})
+		snap.Stats = append(snap.Stats, Stat{Label: T("赠送额度", "Bonus grants"), Value: Tf("剩余 %.0f / %.0f", "Remaining %.0f / %.0f", remaining, granted)})
 	}
 
 	if len(snap.Windows) == 0 && !info.IsUnlimited {
-		return nil, fmt.Errorf("Warp 未返回可展示的请求额度")
+		return nil, fmt.Errorf("%s", T("Warp 未返回可展示的请求额度", "Warp returned no displayable request quota"))
 	}
 	for _, window := range snap.Windows {
 		if window.Status == "exceeded" {
@@ -210,7 +210,7 @@ func (b *warpBool) UnmarshalJSON(data []byte) error {
 	case "true", "1", "yes":
 		*b = true
 	default:
-		return fmt.Errorf("无效布尔值")
+		return fmt.Errorf("%s", T("无效布尔值", "Invalid boolean value"))
 	}
 	return nil
 }

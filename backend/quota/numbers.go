@@ -90,7 +90,7 @@ func (n *flexNumber) UnmarshalJSON(b []byte) error {
 	}
 	v, err := strconv.ParseFloat(raw, 64)
 	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-		return fmt.Errorf("无效数字: %s", raw)
+		return fmt.Errorf(T("无效数字: %s", "Invalid number: %s"), raw)
 	}
 	*n = flexNumber(v)
 	return nil

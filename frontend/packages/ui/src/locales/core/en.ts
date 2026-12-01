@@ -8,6 +8,16 @@ export default {
       pro: 'Pro',
       community: 'Community',
     },
+    window: {
+      minimize: 'Minimize',
+      restore: 'Restore',
+      maximize: 'Maximize',
+      close: 'Close',
+    },
+  },
+  auth: {
+    login: 'Sign in',
+    loginTitle: 'Sign in',
   },
   sidebar: {
     management: 'Skills Management',

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,9 +21,9 @@ const (
 )
 
 var (
-	errIBMBobAuth           = errors.New("IBM Bob API Key 无效或已过期")
-	errIBMBobNoSubscription = errors.New("IBM Bob 未返回订阅或团队额度")
-	errIBMBobRegion         = errors.New("IBM Bob 返回了不可信的 region_domain，已停止请求")
+	errIBMBobAuth           = localizedError{Zh: "IBM Bob API Key 无效或已过期", En: "IBM Bob API key is invalid or expired"}
+	errIBMBobNoSubscription = localizedError{Zh: "IBM Bob 未返回订阅或团队额度", En: "IBM Bob returned no subscription or team quota"}
+	errIBMBobRegion         = localizedError{Zh: "IBM Bob 返回了不可信的 region_domain，已停止请求", En: "IBM Bob returned an untrusted region_domain; request stopped"}
 )
 
 func init() { Register(ibmBobProvider{}) }
@@ -35,10 +34,10 @@ func (ibmBobProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "ibmbob",
 		Name:        "IBM Bob",
-		Description: "按 team 汇总 IBM Bob 的月度 Bobcoins 预算",
+		Description: T("按 team 汇总 IBM Bob 的月度 Bobcoins 预算", "Aggregates the monthly IBM Bob Bobcoins budget by team"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
-		KeyHint:     "请输入 IBM Bob API Key（BOBSHELL_API_KEY）",
+		KeyHint:     T("请输入 IBM Bob API Key（BOBSHELL_API_KEY）", "Enter the IBM Bob API Key (BOBSHELL_API_KEY)"),
 		DocsURL:     "https://bob.ibm.com",
 	}
 }
@@ -62,11 +61,11 @@ func (ibmBobProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("缺少账号信息")
+		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
 	}
 	key := strings.TrimSpace(qc.Account.Key)
 	if key == "" {
-		return nil, fmt.Errorf("请输入 IBM Bob API Key")
+		return nil, fmt.Errorf("%s", T("请输入 IBM Bob API Key", "Enter the IBM Bob API Key"))
 	}
 	opts.profileBase = strings.TrimRight(strings.TrimSpace(opts.profileBase), "/")
 	if opts.profileBase == "" {
@@ -94,11 +93,11 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 		if ibmBobIsAuthError(err) {
 			return nil, errIBMBobAuth
 		}
-		return nil, fmt.Errorf("IBM Bob 查询失败: %s", truncateText(err.Error(), 300))
+		return nil, fmt.Errorf(T("IBM Bob 查询失败: %s", "IBM Bob query failed: %s"), truncateText(err.Error(), 300))
 	}
 	var profile interface{}
 	if err := json.Unmarshal(profileRaw, &profile); err != nil {
-		return nil, fmt.Errorf("IBM Bob 响应解析失败")
+		return nil, fmt.Errorf("%s", T("IBM Bob 响应解析失败", "Failed to parse the IBM Bob response"))
 	}
 	profileObject, _ := profile.(map[string]interface{})
 	instances := ibmBobList(ibmBobField(profileObject, "instances"))
@@ -153,11 +152,11 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 				if ibmBobIsAuthError(err) {
 					return nil, errIBMBobAuth
 				}
-				return nil, fmt.Errorf("IBM Bob 团队额度查询失败: %s", truncateText(err.Error(), 300))
+				return nil, fmt.Errorf(T("IBM Bob 团队额度查询失败: %s", "IBM Bob team quota query failed: %s"), truncateText(err.Error(), 300))
 			}
 			var budget interface{}
 			if err := json.Unmarshal(budgetRaw, &budget); err != nil {
-				return nil, fmt.Errorf("IBM Bob 团队额度解析失败")
+				return nil, fmt.Errorf("%s", T("IBM Bob 团队额度解析失败", "Failed to parse the IBM Bob team quota"))
 			}
 			budgetObject, _ := budget.(map[string]interface{})
 
@@ -188,7 +187,7 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 			if instanceName != "" && instanceName != teamName {
 				label = instanceName + " · " + teamName
 			}
-			value := ibmBobAmount(used) + " Bobcoins 已用"
+			value := ibmBobAmount(used) + T(" Bobcoins 已用", " Bobcoins used")
 			if hasLimit {
 				value = ibmBobAmount(used) + " / " + ibmBobAmount(limit) + " Bobcoins"
 			}
@@ -200,7 +199,7 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 	}
 
 	percent := 0.0
-	detail := ibmBobAmount(totalUsed) + " Bobcoins 已用"
+	detail := ibmBobAmount(totalUsed) + T(" Bobcoins 已用", " Bobcoins used")
 	if allLimits && limitSum > 0 {
 		percent = percentFromUsed(totalUsed, limitSum)
 		detail = ibmBobAmount(totalUsed) + " / " + ibmBobAmount(limitSum) + " Bobcoins"
@@ -218,7 +217,7 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 
 	windows := []Window{{
 		Key:     "monthly",
-		Label:   "月度 Bobcoins",
+		Label:   T("月度 Bobcoins", "Monthly Bobcoins"),
 		Percent: percent,
 		Status:  normalizeStatus("", percent),
 		Detail:  detail,

@@ -3,7 +3,6 @@ package quota
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,7 +19,7 @@ const (
 	factoryQueryTimeout = 30 * time.Second
 )
 
-var errFactoryAuth = errors.New("Factory Key 无效或登录已过期")
+var errFactoryAuth = localizedError{Zh: "Factory Key 无效或登录已过期", En: "Factory key is invalid or the session expired"}
 
 func init() { Register(factoryProvider{}) }
 
@@ -30,10 +29,10 @@ func (factoryProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "factory",
 		Name:        "Factory Droid",
-		Description: "查询 Factory Droid 的 5 小时、每周与月度额度",
+		Description: T("查询 Factory Droid 的 5 小时、每周与月度额度", "Queries Factory Droid 5-hour, weekly, and monthly quotas"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
-		KeyHint:     "输入 fk- 开头的 API Key，也可粘贴 Cookie: 或 Bearer 字符串",
+		KeyHint:     T("输入 fk- 开头的 API Key，也可粘贴 Cookie: 或 Bearer 字符串", "Enter an API key starting with fk-, or paste a Cookie: or Bearer string"),
 		DocsURL:     "https://factory.ai",
 	}
 }
@@ -44,7 +43,7 @@ func (factoryProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("缺少账号信息")
+		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if base == "" {
@@ -67,11 +66,11 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 		if factoryIsAuthError(err) {
 			return nil, errFactoryAuth
 		}
-		return nil, fmt.Errorf("Factory 查询失败: %s", truncateText(err.Error(), 300))
+		return nil, fmt.Errorf(T("Factory 查询失败: %s", "Factory query failed: %s"), truncateText(err.Error(), 300))
 	}
 	var auth interface{}
 	if err := json.Unmarshal(authRaw, &auth); err != nil {
-		return nil, fmt.Errorf("Factory 响应解析失败")
+		return nil, fmt.Errorf("%s", T("Factory 响应解析失败", "Failed to parse the Factory response"))
 	}
 	authObject, _ := auth.(map[string]interface{})
 	plan := factoryPlanName(authObject)
@@ -87,7 +86,7 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 				windows = factoryLimitWindows(billingObject)
 			}
 			if cents, ok := factoryNumber(factoryLookup(billingObject, "extraUsageBalanceCents")); ok {
-				stats = append(stats, Stat{Label: "额外用量余额", Value: fmt.Sprintf("$%.2f", cents/100)})
+				stats = append(stats, Stat{Label: T("额外用量余额", "Extra usage balance"), Value: fmt.Sprintf("$%.2f", cents/100)})
 			}
 		}
 	}
@@ -102,11 +101,11 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 			if factoryIsAuthError(err) {
 				return nil, errFactoryAuth
 			}
-			return nil, fmt.Errorf("Factory 查询失败: %s", truncateText(err.Error(), 300))
+			return nil, fmt.Errorf(T("Factory 查询失败: %s", "Factory query failed: %s"), truncateText(err.Error(), 300))
 		}
 		var usage interface{}
 		if err := json.Unmarshal(usageRaw, &usage); err != nil {
-			return nil, fmt.Errorf("Factory 响应解析失败")
+			return nil, fmt.Errorf("%s", T("Factory 响应解析失败", "Failed to parse the Factory response"))
 		}
 		usageObject, _ := usage.(map[string]interface{})
 		usageData, _ := factoryLookup(usageObject, "usage").(map[string]interface{})
@@ -116,7 +115,7 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 		windows = factoryUsageWindows(usageData)
 	}
 	if len(windows) == 0 {
-		return nil, fmt.Errorf("Factory 未返回额度窗口")
+		return nil, fmt.Errorf("%s", T("Factory 未返回额度窗口", "Factory returned no quota windows"))
 	}
 	if plan == "" {
 		plan = "Factory"
@@ -145,7 +144,7 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 func factoryAuthHeaders(raw string) (map[string]string, error) {
 	key := strings.TrimSpace(raw)
 	if key == "" {
-		return nil, fmt.Errorf("请输入 Factory API Key")
+		return nil, fmt.Errorf("%s", T("请输入 Factory API Key", "Enter the Factory API Key"))
 	}
 	headers := map[string]string{
 		"Accept":           "application/json",
@@ -161,7 +160,7 @@ func factoryAuthHeaders(raw string) (map[string]string, error) {
 	case strings.HasPrefix(lowered, "cookie:"):
 		cookie := normalizeCookieHeader(key)
 		if cookie == "" {
-			return nil, fmt.Errorf("Factory Cookie 不完整，请粘贴完整 Cookie")
+			return nil, fmt.Errorf("%s", T("Factory Cookie 不完整，请粘贴完整 Cookie", "Factory cookie is incomplete; paste the full cookie"))
 		}
 		headers["Cookie"] = cookie
 	case strings.HasPrefix(lowered, "bearer "):
@@ -258,9 +257,9 @@ func factoryPoolWindows(pool map[string]interface{}, keyPrefix, labelPrefix stri
 		key   string
 		label string
 	}{
-		{"five-hour", "5 小时"},
-		{"weekly", "每周"},
-		{"monthly", "月度"},
+		{"five-hour", T("5 小时", "5h")},
+		{"weekly", T("每周", "Weekly")},
+		{"monthly", T("月度", "Monthly")},
 	}
 	windows := make([]Window, 0, 3)
 	for _, spec := range specs {
@@ -338,8 +337,8 @@ func factoryUsageWindows(usage map[string]interface{}) []Window {
 			ResetAt: formatFlexTime(reset),
 		})
 	}
-	add("standard", "标准 Token", "standard")
-	add("premium", "高级 Token", "premium")
+	add("standard", T("标准 Token", "Standard tokens"), "standard")
+	add("premium", T("高级 Token", "Premium tokens"), "premium")
 	return windows
 }
 

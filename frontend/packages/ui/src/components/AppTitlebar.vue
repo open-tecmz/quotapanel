@@ -110,8 +110,8 @@ async function doClose() {
       <button
         class="titlebar-control"
         data-test="titlebar-control"
-        aria-label="最小化"
-        title="最小化"
+        :aria-label="appStore.t('titlebar.window.minimize')"
+        :title="appStore.t('titlebar.window.minimize')"
         @click="doMinimise"
       >
         <Minus class="titlebar-icon" aria-hidden="true" />
@@ -119,8 +119,8 @@ async function doClose() {
       <button
         class="titlebar-control"
         data-test="titlebar-control"
-        :aria-label="maximised ? '还原' : '最大化'"
-        :title="maximised ? '还原' : '最大化'"
+        :aria-label="maximised ? appStore.t('titlebar.window.restore') : appStore.t('titlebar.window.maximize')"
+        :title="maximised ? appStore.t('titlebar.window.restore') : appStore.t('titlebar.window.maximize')"
         @click="doToggleMaximise"
       >
         <Copy v-if="maximised" class="titlebar-icon" aria-hidden="true" />
@@ -129,8 +129,8 @@ async function doClose() {
       <button
         class="titlebar-control titlebar-control--close"
         data-test="titlebar-control"
-        aria-label="关闭"
-        title="关闭"
+        :aria-label="appStore.t('titlebar.window.close')"
+        :title="appStore.t('titlebar.window.close')"
         @click="doClose"
       >
         <X class="titlebar-icon" aria-hidden="true" />

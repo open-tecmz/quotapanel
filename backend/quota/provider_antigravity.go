@@ -24,9 +24,9 @@ const (
 )
 
 var (
-	errAntigravityAuth        = errors.New("Antigravity 登录已过期，请重新登录 Antigravity 或 agy")
-	errAntigravityNotOnboard  = errors.New("当前 Antigravity 登录凭据无法查询额度，请重新登录 Antigravity 或 agy")
-	errAntigravityUnavailable = errors.New("Antigravity 用量暂时不可用，请稍后重试")
+	errAntigravityAuth        = localizedError{Zh: "Antigravity 登录已过期，请重新登录 Antigravity 或 agy", En: "Antigravity sign-in expired; sign in to Antigravity or agy again"}
+	errAntigravityNotOnboard  = localizedError{Zh: "当前 Antigravity 登录凭据无法查询额度，请重新登录 Antigravity 或 agy", En: "The current Antigravity credentials cannot query quota; sign in to Antigravity or agy again"}
+	errAntigravityUnavailable = localizedError{Zh: "Antigravity 用量暂时不可用，请稍后重试", En: "Antigravity usage is temporarily unavailable; try again later"}
 )
 
 func init() { Register(antigravityProvider{}) }
@@ -37,10 +37,10 @@ func (antigravityProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "antigravity",
 		Name:        "Antigravity",
-		Description: "读取本机 Antigravity / agy 登录信息，查询 Gemini 与 Claude 额度",
+		Description: T("读取本机 Antigravity / agy 登录信息，查询 Gemini 与 Claude 额度", "Reads local Antigravity / agy sign-in details and queries Gemini and Claude quotas"),
 		Mode:        ModeAPI,
-		KeyLabel:    "登录凭据（可留空）",
-		KeyHint:     "留空则读取本机 Antigravity / agy 登录信息，也可粘贴 oauth_creds.json 内容",
+		KeyLabel:    T("登录凭据（可留空）", "Credentials (optional)"),
+		KeyHint:     T("留空则读取本机 Antigravity / agy 登录信息，也可粘贴 oauth_creds.json 内容", "Leave blank to read local Antigravity / agy sign-in details, or paste the contents of oauth_creds.json"),
 		DocsURL:     "https://antigravity.google",
 		KeyOptional: true,
 	}
@@ -70,7 +70,7 @@ func (antigravityProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryAntigravity(qc *QueryContext, opts antigravityOptions) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("缺少账号信息")
+		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
 	}
 	ctx := context.Background()
 	if qc.Context != nil {
@@ -121,7 +121,7 @@ func queryAntigravity(qc *QueryContext, opts antigravityOptions) (*Snapshot, err
 				antigravityCacheDiscard(antigravityCacheDirectory(), creds.RefreshToken)
 				return nil, errAntigravityAuth
 			}
-			return nil, fmt.Errorf("Antigravity 登录刷新失败，请稍后重试")
+			return nil, fmt.Errorf("%s", T("Antigravity 登录刷新失败，请稍后重试", "Antigravity sign-in refresh failed; try again later"))
 		}
 		antigravityCacheStore(antigravityCacheDirectory(), refreshed.AccessToken, refreshed.ExpiresIn, creds.RefreshToken, time.Now())
 		snap, fetchErr := antigravityFetchSnapshot(ctx, opts, refreshed.AccessToken, time.Now())
@@ -332,7 +332,7 @@ func antigravityLoadCodeAssist(ctx context.Context, opts antigravityOptions, tok
 func antigravityParseCodeAssist(raw []byte) (antigravityCodeAssist, error) {
 	var root map[string]interface{}
 	if err := json.Unmarshal(raw, &root); err != nil {
-		return antigravityCodeAssist{}, fmt.Errorf("解析响应失败: %w", err)
+		return antigravityCodeAssist{}, fmt.Errorf(T("解析响应失败: %w", "Failed to parse the response: %w"), err)
 	}
 	result := antigravityCodeAssist{Plan: antigravityPlanName(root), Project: antigravityProjectID(root["cloudaicompanionProject"])}
 	if _, ok := root["currentTier"].(map[string]interface{}); ok {
@@ -397,11 +397,13 @@ type antigravityBucketSpec struct {
 	label    string
 }
 
-var antigravityBucketSpecs = []antigravityBucketSpec{
-	{"gemini-5h", "gemini-session", "Gemini 5 小时"},
-	{"gemini-weekly", "gemini-weekly", "Gemini 每周"},
-	{"3p-5h", "claude-session", "Claude 5 小时"},
-	{"3p-weekly", "claude-weekly", "Claude 每周"},
+func antigravityBucketSpecList() []antigravityBucketSpec {
+	return []antigravityBucketSpec{
+		{"gemini-5h", "gemini-session", T("Gemini 5 小时", "Gemini 5h")},
+		{"gemini-weekly", "gemini-weekly", T("Gemini 每周", "Gemini weekly")},
+		{"3p-5h", "claude-session", T("Claude 5 小时", "Claude 5h")},
+		{"3p-weekly", "claude-weekly", T("Claude 每周", "Claude weekly")},
+	}
 }
 
 type antigravityBucketValue struct {
@@ -414,7 +416,7 @@ type antigravityBucketValue struct {
 func antigravityParseQuotaSummary(raw []byte) ([]Window, bool, error) {
 	var root map[string]interface{}
 	if err := json.Unmarshal(raw, &root); err != nil {
-		return nil, false, fmt.Errorf("解析响应失败: %w", err)
+		return nil, false, fmt.Errorf(T("解析响应失败: %w", "Failed to parse the response: %w"), err)
 	}
 	payload := root
 	for _, key := range []string{"response", "summary"} {
@@ -464,7 +466,7 @@ func antigravityParseQuotaSummary(raw []byte) ([]Window, bool, error) {
 	}
 
 	windows := make([]Window, 0, len(found))
-	for _, spec := range antigravityBucketSpecs {
+	for _, spec := range antigravityBucketSpecList() {
 		value, ok := found[spec.bucketID]
 		if !ok {
 			continue
@@ -475,7 +477,7 @@ func antigravityParseQuotaSummary(raw []byte) ([]Window, bool, error) {
 }
 
 func antigravityBucketSpecByID(bucketID string) (antigravityBucketSpec, bool) {
-	for _, spec := range antigravityBucketSpecs {
+	for _, spec := range antigravityBucketSpecList() {
 		if spec.bucketID == bucketID {
 			return spec, true
 		}
@@ -631,10 +633,10 @@ func antigravityLegacyWindows(models []antigravityModelQuota) []Window {
 	}
 	windows := make([]Window, 0, 2)
 	if gemini != nil {
-		windows = append(windows, antigravityFractionWindow("gemini-session", "Gemini 5 小时", gemini.Remaining, gemini.ResetAt))
+		windows = append(windows, antigravityFractionWindow("gemini-session", T("Gemini 5 小时", "Gemini 5h"), gemini.Remaining, gemini.ResetAt))
 	}
 	if claude != nil {
-		windows = append(windows, antigravityFractionWindow("claude-session", "Claude 5 小时", claude.Remaining, claude.ResetAt))
+		windows = append(windows, antigravityFractionWindow("claude-session", T("Claude 5 小时", "Claude 5h"), claude.Remaining, claude.ResetAt))
 	}
 	return windows
 }

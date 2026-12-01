@@ -33,7 +33,7 @@ func (e *minimaxAPIError) Error() string { return fmt.Sprintf("MiniMax: %s", e.M
 func minimaxAuthStatus(code int) bool { return code == 2049 || code == 1004 }
 
 func (minimaxProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "minimax", Name: "MiniMax Token Plan", Description: "查询 MiniMax Token Plan 的滚动及每周剩余额度", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "请输入 MiniMax API Key", DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "minimax", Name: "MiniMax Token Plan", Description: T("查询 MiniMax Token Plan 的滚动及每周剩余额度", "Queries MiniMax Token Plan rolling and weekly remaining quota"), Mode: ModeAPI, KeyLabel: "API Key", KeyHint: T("请输入 MiniMax API Key", "Enter MiniMax API Key"), DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type minimaxRemains struct {
@@ -97,12 +97,12 @@ func queryMiniMaxAt(endpoint, key string) (*Snapshot, error) {
 			allowance  float64
 			state      int
 			end        int64
-		}{{"session", "滚动窗口", model.IntervalRemaining, 100, model.IntervalStatus, model.EndTime}, {"weekly", "每周", model.WeeklyRemaining, weeklyAllowance(model.WeeklyBoost), model.WeeklyStatus, model.WeeklyEndTime}} {
+		}{{"session", T("滚动窗口", "Rolling window"), model.IntervalRemaining, 100, model.IntervalStatus, model.EndTime}, {"weekly", T("每周", "Weekly"), model.WeeklyRemaining, weeklyAllowance(model.WeeklyBoost), model.WeeklyStatus, model.WeeklyEndTime}} {
 			percent := (window.allowance - window.remaining) / window.allowance * 100
 			if window.state == 3 {
 				percent = 0
 			} else if window.remaining < 0 || window.remaining > window.allowance {
-				return nil, fmt.Errorf("MiniMax 返回的剩余额度无效")
+				return nil, fmt.Errorf("%s", T("MiniMax 返回的剩余额度无效", "MiniMax returned an invalid remaining quota"))
 			}
 			status := normalizeStatus("", percent)
 			if status == "exceeded" {
@@ -112,13 +112,13 @@ func queryMiniMaxAt(endpoint, key string) (*Snapshot, error) {
 			}
 			label := window.label
 			if window.state == 3 {
-				label += "（不限量）"
+				label += T("（不限量）", " (unlimited)")
 			}
 			snap.Windows = append(snap.Windows, Window{Key: window.key, Label: label, Percent: percent, Status: status, ResetAt: formatEpochMillis(window.end)})
 		}
 	}
 	if len(snap.Windows) == 0 {
-		return nil, fmt.Errorf("MiniMax 未返回 Token Plan 用量")
+		return nil, fmt.Errorf("%s", T("MiniMax 未返回 Token Plan 用量", "MiniMax returned no Token Plan usage"))
 	}
 	return snap, nil
 }

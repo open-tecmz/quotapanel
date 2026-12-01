@@ -259,7 +259,7 @@ func fallbackMiniPanelHTML(err error) string {
 		"body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12px;" +
 		"background:#ffffff;color:#0f172a;margin:0;padding:16px}" +
 		"@media (prefers-color-scheme:dark){body{background:#111827;color:#f3f4f6}}" +
-		"</style></head><body>" + template.HTMLEscapeString("面板渲染失败："+err.Error()) + "</body></html>"
+		"</style></head><body>" + template.HTMLEscapeString(T("面板渲染失败：", "Failed to render the panel: ")+err.Error()) + "</body></html>"
 }
 
 // MiniPanelHeight 估算面板初始高度（px），仅用于弹窗首帧尺寸；页面加载后会自行校正。

@@ -8,6 +8,16 @@ export default {
       pro: 'Pro',
       community: '社区版',
     },
+    window: {
+      minimize: '最小化',
+      restore: '还原',
+      maximize: '最大化',
+      close: '关闭',
+    },
+  },
+  auth: {
+    login: '登录',
+    loginTitle: '用户登录',
   },
   sidebar: {
     management: '技能管理',

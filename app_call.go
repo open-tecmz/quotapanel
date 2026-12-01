@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"quotapanel/backend/quota"
 )
 
 // Call 是前端统一调用入口（Wails 绑定），按命名空间路由到各模块。
@@ -14,7 +16,7 @@ func (a *App) Call(name string, args json.RawMessage) (result interface{}, callE
 	defer func() {
 		if r := recover(); r != nil {
 			a.recordPanic("Call/"+name, r)
-			callErr = fmt.Errorf("内部错误: %v", r)
+			callErr = fmt.Errorf(quota.T("内部错误: %v", "Internal error: %v"), r)
 		}
 	}()
 
@@ -35,7 +37,7 @@ func (a *App) Call(name string, args json.RawMessage) (result interface{}, callE
 		if result, err, ok := a.diagCall(name, decode); ok {
 			return result, err
 		}
-		return nil, fmt.Errorf("未知方法: %s", name)
+		return nil, fmt.Errorf(quota.T("未知方法: %s", "Unknown method: %s"), name)
 	}
 
 	// quota.* 由 app_quota.go 处理
@@ -48,5 +50,5 @@ func (a *App) Call(name string, args json.RawMessage) (result interface{}, callE
 		return a.updateCall(name, decode)
 	}
 
-	return nil, fmt.Errorf("未知方法: %s", name)
+	return nil, fmt.Errorf(quota.T("未知方法: %s", "Unknown method: %s"), name)
 }

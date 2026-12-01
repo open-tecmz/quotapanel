@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -37,9 +36,9 @@ const (
 )
 
 var (
-	errQwenCloudCookieIncomplete = errors.New("Qwen Cloud Cookie 不完整，请粘贴浏览器里的完整 Cookie")
-	errQwenCloudCookieExpired    = errors.New("Qwen Cloud Cookie 已失效，请重新复制控制台 Cookie")
-	errQwenCloudNoQuota          = errors.New("Qwen Cloud 未取到额度")
+	errQwenCloudCookieIncomplete = localizedError{Zh: "Qwen Cloud Cookie 不完整，请粘贴浏览器里的完整 Cookie", En: "Qwen Cloud cookie is incomplete; paste the full cookie from the browser"}
+	errQwenCloudCookieExpired    = localizedError{Zh: "Qwen Cloud Cookie 已失效，请重新复制控制台 Cookie", En: "Qwen Cloud cookie expired; copy the console cookie again"}
+	errQwenCloudNoQuota          = localizedError{Zh: "Qwen Cloud 未取到额度", En: "Qwen Cloud returned no quota"}
 )
 
 var qwenCloudSecTokenPattern = regexp.MustCompile(`(?i)sec[_-]?token["']?\s*[:=]\s*["']([^"']+)["']`)
@@ -52,10 +51,10 @@ func (qwenCloudProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "qwen-cloud",
 		Name:        "Qwen Cloud Token Plan",
-		Description: "查询 Qwen Cloud Token Plan 的 5 小时、每周与月度配额",
+		Description: T("查询 Qwen Cloud Token Plan 的 5 小时、每周与月度配额", "Queries Qwen Cloud Token Plan 5-hour, weekly, and monthly quotas"),
 		Mode:        ModeAPI,
-		KeyLabel:    "控制台 Cookie",
-		KeyHint:     "从浏览器开发者工具复制整段 Cookie（含 login_aliyunid_ticket 等）",
+		KeyLabel:    T("控制台 Cookie", "Console cookie"),
+		KeyHint:     T("从浏览器开发者工具复制整段 Cookie（含 login_aliyunid_ticket 等）", "Copy the full cookie from the browser developer tools (including login_aliyunid_ticket)"),
 		DocsURL:     "https://home.qwencloud.com",
 	}
 }
@@ -79,7 +78,7 @@ func (qwenCloudProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryQwenCloud(qc *QueryContext, opts qwenCloudOptions) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("缺少账号信息")
+		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
 	}
 	cookie := normalizeCookieHeader(qc.Account.Key)
 	if cookie == "" || !qwenCloudHasLoginTicket(cookie) {
@@ -111,11 +110,11 @@ func queryQwenCloud(qc *QueryContext, opts qwenCloudOptions) (*Snapshot, error) 
 		if qwenCloudIsAuthError(err) {
 			return nil, errQwenCloudCookieExpired
 		}
-		return nil, fmt.Errorf("Qwen Cloud 查询失败: %s", truncateText(err.Error(), 300))
+		return nil, fmt.Errorf(T("Qwen Cloud 查询失败: %s", "Qwen Cloud query failed: %s"), truncateText(err.Error(), 300))
 	}
 	var usageParsed interface{}
 	if err := json.Unmarshal(usageRaw, &usageParsed); err != nil {
-		return nil, fmt.Errorf("Qwen Cloud 响应解析失败")
+		return nil, fmt.Errorf("%s", T("Qwen Cloud 响应解析失败", "Failed to parse the Qwen Cloud response"))
 	}
 	usage := qwenCloudFindUsageObject(qwenCloudExpand(usageParsed, 0))
 	if usage == nil {
@@ -466,9 +465,9 @@ func qwenCloudWindows(usage map[string]interface{}) []Window {
 			ResetAt: resetAt,
 		})
 	}
-	add("five-hour", "5 小时", "per5HourPercentage", "per5HourResetTime")
-	add("weekly", "每周", "per1WeekPercentage", "per1WeekResetTime")
-	add("monthly", "月度", "per1MonthPercentage", "per1MonthResetTime")
+	add("five-hour", T("5 小时", "5h"), "per5HourPercentage", "per5HourResetTime")
+	add("weekly", T("每周", "Weekly"), "per1WeekPercentage", "per1WeekResetTime")
+	add("monthly", T("月度", "Monthly"), "per1MonthPercentage", "per1MonthResetTime")
 	return windows
 }
 

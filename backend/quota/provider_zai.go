@@ -10,7 +10,7 @@ func init() { Register(zaiProvider{}) }
 type zaiProvider struct{}
 
 func (zaiProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "zai", Name: "Z.ai Coding Plan", Description: "Shows rolling and weekly GLM Coding Plan windows (including credit limits)", Mode: ModeAPI, KeyLabel: "API Key", KeyHint: "Enter Z.ai API Key", DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "zai", Name: "Z.ai Coding Plan", Description: T("显示 GLM Coding Plan 的滚动与每周窗口（含信用额度）", "Shows rolling and weekly GLM Coding Plan windows (including credit limits)"), Mode: ModeAPI, KeyLabel: "API Key", KeyHint: T("请输入 Z.ai API Key", "Enter Z.ai API Key"), DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type zaiQuota struct {
@@ -42,11 +42,11 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		if kind != "TOKENS_LIMIT" && kind != "TIME_LIMIT" && kind != "CREDIT_LIMIT" {
 			continue
 		}
-		key, label := "session", "Rolling window"
+		key, label := "session", T("滚动窗口", "Rolling window")
 		percent := v.Percentage
 		detail := ""
 		if kind == "TIME_LIMIT" {
-			key, label = "search", "Web search"
+			key, label = "search", T("网页搜索", "Web search")
 			if v.Usage > 0 {
 				percent = v.CurrentValue / v.Usage * 100
 			}
@@ -75,7 +75,7 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: detail, ResetAt: formatEpochMillis(v.NextResetTime)})
 	}
 	if len(snap.Windows) == 0 {
-		return nil, fmt.Errorf("Z.ai returned no Coding Plan quota")
+		return nil, fmt.Errorf("%s", T("Z.ai 未返回 Coding Plan 额度", "Z.ai returned no Coding Plan quota"))
 	}
 	return snap, nil
 }
@@ -97,7 +97,7 @@ func zaiWindow(unit, count float64) (string, string, bool) {
 		return "", "", false
 	}
 	if days >= 1 {
-		return "weekly", "Long-term window", true
+		return "weekly", T("长期窗口", "Long-term window"), true
 	}
-	return "session", "Rolling window", true
+	return "session", T("滚动窗口", "Rolling window"), true
 }

@@ -25,7 +25,7 @@ func (commandcodeProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "commandcode",
 		Name:        "Command Goat",
-		Description: "Command Code（CommandGoat）订阅套餐，查看账号、套餐与窗口用量",
+		Description: T("Command Code（CommandGoat）订阅套餐，查看账号、套餐与窗口用量", "Command Code (CommandGoat) subscription plan: account, plan, and window usage"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
 		KeyHint:     "user_...",
@@ -128,7 +128,7 @@ func (commandcodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 	key := strings.TrimSpace(qc.Account.Key)
 	if key == "" {
-		return nil, fmt.Errorf("API Key 不能为空")
+		return nil, fmt.Errorf("%s", T("API Key 不能为空", "API key cannot be empty"))
 	}
 	headers := map[string]string{
 		"Authorization": "Bearer " + key,
@@ -138,7 +138,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 
 	var whoami commandcodeWhoami
 	if err := httpGetJSON(apiBase+commandcodePathWhoami+"?limits=1", headers, &whoami); err != nil {
-		return nil, fmt.Errorf("获取账号信息失败: %w", err)
+		return nil, fmt.Errorf(T("获取账号信息失败: %w", "Failed to get account information: %w"), err)
 	}
 	orgQuery := ""
 	if whoami.Org != nil && whoami.Org.ID != "" {
@@ -146,11 +146,11 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 	}
 	var credits commandcodeCreditsResp
 	if err := httpGetJSON(apiBase+commandcodePathCredits+orgQuery, headers, &credits); err != nil {
-		return nil, fmt.Errorf("获取额度信息失败: %w", err)
+		return nil, fmt.Errorf(T("获取额度信息失败: %w", "Failed to get quota information: %w"), err)
 	}
 	var subs commandcodeSubsResp
 	if err := httpGetJSON(apiBase+commandcodePathSubs+orgQuery, headers, &subs); err != nil {
-		return nil, fmt.Errorf("获取套餐信息失败: %w", err)
+		return nil, fmt.Errorf(T("获取套餐信息失败: %w", "Failed to get plan information: %w"), err)
 	}
 	summaryQuery := url.Values{}
 	if whoami.Org != nil && whoami.Org.ID != "" {
@@ -165,7 +165,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 	}
 	var summary commandcodeSummaryResp
 	if err := httpGetJSON(summaryURL, headers, &summary); err != nil {
-		return nil, fmt.Errorf("获取用量汇总失败: %w", err)
+		return nil, fmt.Errorf(T("获取用量汇总失败: %w", "Failed to get usage summary: %w"), err)
 	}
 
 	snap := &Snapshot{
@@ -191,7 +191,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 		if orgName == "" {
 			orgName = whoami.Org.Name
 		}
-		snap.AccountName = fmt.Sprintf("%s（组织）", orgName)
+		snap.AccountName = Tf("%s（组织）", "%s (organization)", orgName)
 	}
 
 	planID := credits.Credits.PlanID
@@ -201,8 +201,9 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 		}
 		snap.Status = subs.Data.Status
 		if subs.Data.CurrentPeriodStart != "" && subs.Data.CurrentPeriodEnd != "" {
-			snap.Summary = fmt.Sprintf(
+			snap.Summary = Tf(
 				"计费周期 %s ~ %s",
+				"Billing period %s ~ %s",
 				formatISODisplay(subs.Data.CurrentPeriodStart),
 				formatISODisplay(subs.Data.CurrentPeriodEnd),
 			)
@@ -220,8 +221,8 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 		label string
 		win   *commandcodeWindow
 	}{
-		{"rolling", "滚动（5小时）", credits.WindowLimits.FiveHour},
-		{"weekly", "每周", credits.WindowLimits.Weekly},
+		{"rolling", T("滚动（5小时）", "Rolling (5h)"), credits.WindowLimits.FiveHour},
+		{"weekly", T("每周", "Weekly"), credits.WindowLimits.Weekly},
 	} {
 		if w.win == nil {
 			continue
@@ -258,7 +259,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 			}
 			snap.Windows = append(snap.Windows, Window{
 				Key:     "monthly",
-				Label:   "月度",
+				Label:   T("月度", "Monthly"),
 				Percent: percent,
 				Status:  normalizeStatus("", percent),
 				Detail:  fmt.Sprintf("$%.2f / $%.2f", used, monthlyTotal),
@@ -266,29 +267,29 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 			})
 		}
 		snap.Balances = append(snap.Balances, Stat{
-			Label: "本期月度额度",
-			Value: fmt.Sprintf("剩余 $%.2f / 合计 $%.2f（已用 $%.2f）", c.MonthlyCredits, monthlyTotal, used),
+			Label: T("本期月度额度", "Current monthly allowance"),
+			Value: Tf("剩余 $%.2f / 合计 $%.2f（已用 $%.2f）", "Remaining $%.2f / total $%.2f (used $%.2f)", c.MonthlyCredits, monthlyTotal, used),
 		})
 	} else if hasMonthlyAllowance {
-		snap.Balances = append(snap.Balances, Stat{Label: "月度额度", Value: fmt.Sprintf("$%.2f", c.MonthlyCredits)})
+		snap.Balances = append(snap.Balances, Stat{Label: T("月度额度", "Monthly allowance"), Value: fmt.Sprintf("$%.2f", c.MonthlyCredits)})
 	}
 	snap.Balances = append(snap.Balances,
-		Stat{Label: "额外额度", Value: fmt.Sprintf("$%.2f", c.PurchasedCredits), Muted: true},
-		Stat{Label: "赠送额度", Value: fmt.Sprintf("$%.2f", c.FreeCredits), Muted: true},
-		Stat{Label: "可用合计", Value: fmt.Sprintf("$%.2f", available)},
+		Stat{Label: T("额外额度", "Extra credits"), Value: fmt.Sprintf("$%.2f", c.PurchasedCredits), Muted: true},
+		Stat{Label: T("赠送额度", "Granted credits"), Value: fmt.Sprintf("$%.2f", c.FreeCredits), Muted: true},
+		Stat{Label: T("可用合计", "Total available"), Value: fmt.Sprintf("$%.2f", available)},
 	)
 
 	snap.Stats = append(snap.Stats,
-		Stat{Label: "请求数", Value: fmt.Sprintf("%d（成功 %d / 失败 %d）", summary.TotalCount, summary.CompletedCount, summary.FailedCount)},
-		Stat{Label: "成功率", Value: fmt.Sprintf("%.0f%%", summary.SuccessRate)},
-		Stat{Label: "消耗金额", Value: fmt.Sprintf("$%.4f", summary.TotalCost)},
-		Stat{Label: "Token", Value: fmt.Sprintf("输入 %d / 输出 %d / 合计 %d", summary.TotalTokensIn, summary.TotalTokensOut, summary.TotalTokens)},
+		Stat{Label: T("请求数", "Requests"), Value: Tf("%d（成功 %d / 失败 %d）", "%d (succeeded %d / failed %d)", summary.TotalCount, summary.CompletedCount, summary.FailedCount)},
+		Stat{Label: T("成功率", "Success rate"), Value: fmt.Sprintf("%.0f%%", summary.SuccessRate)},
+		Stat{Label: T("消耗金额", "Spend"), Value: fmt.Sprintf("$%.4f", summary.TotalCost)},
+		Stat{Label: "Token", Value: Tf("输入 %d / 输出 %d / 合计 %d", "input %d / output %d / total %d", summary.TotalTokensIn, summary.TotalTokensOut, summary.TotalTokens)},
 	)
 
 	if snap.Summary != "" {
-		snap.Summary = fmt.Sprintf("%s · 可用合计 $%.2f", snap.Summary, available)
+		snap.Summary = Tf("%s · 可用合计 $%.2f", "%s · total available $%.2f", snap.Summary, available)
 	} else {
-		snap.Summary = fmt.Sprintf("可用合计 $%.2f", available)
+		snap.Summary = Tf("可用合计 $%.2f", "Total available $%.2f", available)
 	}
 	if available <= 0 && plan.Monthly > 0 {
 		snap.Status = "exceeded"

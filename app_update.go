@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"quotapanel/backend/base/updater"
+	"quotapanel/backend/quota"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -126,6 +127,6 @@ func (a *App) updateCall(name string, decode func(interface{}) error) (interface
 		return result, nil
 
 	default:
-		return nil, fmt.Errorf("未知方法: %s", name)
+		return nil, fmt.Errorf(quota.T("未知方法: %s", "Unknown method: %s"), name)
 	}
 }

@@ -17,7 +17,7 @@ func init() { Register(devinProvider{}) }
 type devinProvider struct{}
 
 func (devinProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "devin", Name: "Devin / Windsurf", Description: "查询 Devin 扩展账号的每日、每周额度及超额余额", Mode: ModeAPI, KeyLabel: "Devin API Key", KeyHint: "请输入 Devin 扩展 API Key", DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "devin", Name: "Devin / Windsurf", Description: T("查询 Devin 扩展账号的每日、每周额度及超额余额", "Queries Devin extension daily and weekly quotas plus the overage balance"), Mode: ModeAPI, KeyLabel: "Devin API Key", KeyHint: T("请输入 Devin 扩展 API Key", "Enter Devin extension API key"), DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type devinStatus struct {
@@ -54,11 +54,11 @@ func (devinProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("Devin 额度查询失败：HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf(T("Devin 额度查询失败：HTTP %d", "Devin quota query failed: HTTP %d"), resp.StatusCode)
 	}
 	var result devinStatus
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&result); err != nil {
-		return nil, fmt.Errorf("解析 Devin 用量失败: %w", err)
+		return nil, fmt.Errorf(T("解析 Devin 用量失败: %w", "Failed to parse Devin usage: %w"), err)
 	}
 	return mapDevinStatus(result)
 }
@@ -83,18 +83,18 @@ func mapDevinStatus(result devinStatus) (*Snapshot, error) {
 		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, ResetAt: resetAt})
 	}
 	if !plan.PlanInfo.HideDailyQuota {
-		add("daily", "每日", plan.DailyRemaining, plan.DailyReset)
+		add("daily", T("每日", "Daily"), plan.DailyRemaining, plan.DailyReset)
 	}
 	if len(plan.WeeklyRemaining) > 0 {
-		add("weekly", "每周", plan.WeeklyRemaining, plan.WeeklyReset)
+		add("weekly", T("每周", "Weekly"), plan.WeeklyRemaining, plan.WeeklyReset)
 	} else if plan.PlanInfo.HideDailyQuota {
-		add("weekly", "每周", plan.DailyRemaining, plan.WeeklyReset)
+		add("weekly", T("每周", "Weekly"), plan.DailyRemaining, plan.WeeklyReset)
 	}
 	if micros, ok := devinNumber(plan.OverageBalance); ok {
-		snap.Balances = append(snap.Balances, Stat{Label: "超额余额", Value: fmt.Sprintf("$%.2f", max(0, micros)/1_000_000)})
+		snap.Balances = append(snap.Balances, Stat{Label: T("超额余额", "Overage balance"), Value: fmt.Sprintf("$%.2f", max(0, micros)/1_000_000)})
 	}
 	if len(snap.Windows) == 0 && len(snap.Balances) == 0 {
-		return nil, fmt.Errorf("Devin 未返回可识别的额度")
+		return nil, fmt.Errorf("%s", T("Devin 未返回可识别的额度", "Devin returned no recognizable quota"))
 	}
 	return snap, nil
 }
