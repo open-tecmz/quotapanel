@@ -3,10 +3,13 @@ package quota
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -237,4 +240,84 @@ func TestSessionCookieExtendedLifetime(t *testing.T) {
 		t.Fatalf("应用重启后登录态丢失，实际标题: %s", third)
 	}
 	assertExtended("重启后查询")
+}
+
+// TestKillProfileBrowsersOnlyMatchesOwnProfile 验证清理残留浏览器时只结束该账号自己的进程：
+// 账号 1 的资料目录是账号 10 的前缀，直接按路径匹配会连带杀掉账号 10。
+func TestKillProfileBrowsersOnlyMatchesOwnProfile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows 走 taskkill 分支，需在 Windows 上单独验证")
+	}
+	root := t.TempDir()
+	own := startFakeProfileBrowser(t, filepath.Join(root, "1"))
+	sibling := startFakeProfileBrowser(t, filepath.Join(root, "10"))
+
+	killProfileBrowsers(filepath.Join(root, "1"))
+
+	if !own.exited(5 * time.Second) {
+		t.Fatal("目标账号的浏览器进程应被结束")
+	}
+	if sibling.exited(300 * time.Millisecond) {
+		t.Fatal("账号 1 的清理不应结束账号 10 的浏览器进程")
+	}
+}
+
+// fakeProcess 是冒充浏览器的子进程，done 在进程被回收后关闭。
+type fakeProcess struct {
+	cmd  *exec.Cmd
+	done chan struct{}
+}
+
+// exited 在进程退出后返回 true。
+func (p *fakeProcess) exited(timeout time.Duration) bool {
+	select {
+	case <-p.done:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
+
+// startFakeProfileBrowser 用测试二进制自身冒充浏览器进程，
+// 让命令行带上 --user-data-dir，供 killProfileBrowsers 的进程匹配使用。
+func startFakeProfileBrowser(t *testing.T, profile string) *fakeProcess {
+	t.Helper()
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(exe, "-test.run=TestFakeBrowserProcess", "--", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1")
+	cmd.Env = append(os.Environ(), "QP_FAKE_BROWSER=1")
+	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	p := &fakeProcess{cmd: cmd, done: make(chan struct{})}
+	go func() {
+		_ = cmd.Wait()
+		close(p.done)
+	}()
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		<-p.done
+	})
+	return p
+}
+
+// TestFakeBrowserProcess 是 startFakeProfileBrowser 拉起的子进程本体，只负责常驻等待。
+func TestFakeBrowserProcess(t *testing.T) {
+	if os.Getenv("QP_FAKE_BROWSER") != "1" {
+		return
+	}
+	time.Sleep(time.Hour)
+}
+
+// TestProfileTaskkillFilterKeepsProfileBoundary 验证 Windows 过滤条件按完整路径限定：
+// 值用引号包住（路径可能带空格），末尾的空格保证账号 1 不会命中账号 10。
+func TestProfileTaskkillFilterKeepsProfileBoundary(t *testing.T) {
+	got := profileTaskkillFilter(`C:\data\quota-browser\1`)
+	want := `COMMANDLINE eq "*--user-data-dir=C:\data\quota-browser\1 *"`
+	if got != want {
+		t.Fatalf("过滤条件不正确: %s", got)
+	}
 }

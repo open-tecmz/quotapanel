@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -73,11 +74,24 @@ const cookieLifetime = 400 * 24 * time.Hour
 // 部分站点登录窗口关闭后进程可能残留，导致后续无头会话因 profile 被锁而启动失败。
 func killProfileBrowsers(profile string) {
 	if runtime.GOOS == "windows" {
-		_ = exec.Command("taskkill", "/F", "/FI", "COMMANDLINE eq *"+profile+"*").Run()
+		_ = exec.Command("taskkill", "/F", "/FI", profileTaskkillFilter(profile)).Run()
 		return
 	}
-	_ = exec.Command("pkill", "-f", profile).Run()
+	_ = exec.Command("pkill", "-f", profileProcessPattern(profile)).Run()
 	time.Sleep(300 * time.Millisecond)
+}
+
+// profileProcessPattern 生成只命中该 profile 的命令行匹配式：--user-data-dir 的值必须完整相等
+// （后面紧跟空白或命令行结束），否则账号 1 会连带命中账号 10、100 的浏览器。
+// 以括号开头，避免模式被 pkill 当成命令行选项解析。
+func profileProcessPattern(profile string) string {
+	return `(^|[[:space:]])--user-data-dir=` + regexp.QuoteMeta(profile) + `([[:space:]]|$)`
+}
+
+// profileTaskkillFilter 生成 taskkill 的过滤条件：值加引号以保留路径中的空格，
+// 并在末尾带一个空格限定边界，避免前缀误杀。
+func profileTaskkillFilter(profile string) string {
+	return `COMMANDLINE eq "*--user-data-dir=` + profile + ` *"`
 }
 
 // cleanProfileLocks 清理浏览器异常退出后残留的锁文件与调试端口文件。
