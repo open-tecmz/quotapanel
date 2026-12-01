@@ -1,6 +1,7 @@
 package quota
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -44,6 +45,9 @@ func (s *Service) SetDemoAccounts(ids []uint) {
 // sessionReporter 由浏览器会话管理器实现，用于判断账号是否有可复用的登录会话。
 type sessionReporter interface{ HasSession(id uint) bool }
 
+// sessionInvalidator 由浏览器会话管理器实现：站点判定登录失效后暂停该账号的自动查询。
+type sessionInvalidator interface{ Invalidate(id uint) }
+
 // canAutoQuery 判断账号是否应参与自动全量查询：
 // 示例账号与「尚未登录的浏览器类账号」都跳过——前者凭证无效，
 // 后者查不出结果且会启动无头浏览器；单账号显式查询不受此限制。
@@ -60,6 +64,17 @@ func (s *Service) canAutoQuery(acc *Account) bool {
 		}
 	}
 	return true
+}
+
+// reportQueryError 在站点判定登录失效时通知浏览器会话管理器暂停自动查询，
+// 避免定时轮询每个周期都重新拉起浏览器去撞已失效的会话。
+func (s *Service) reportQueryError(acc *Account, err error) {
+	if !errors.Is(err, ErrLoginExpired) {
+		return
+	}
+	if inv, ok := s.browser.(sessionInvalidator); ok {
+		inv.Invalidate(acc.ID)
+	}
 }
 
 // ListProviders 返回全部已注册供应商的元信息。
@@ -97,7 +112,7 @@ func (s *Service) AddAccount(provider, name, key, note string) (*AccountView, er
 	if !ok {
 		return nil, fmt.Errorf("未知的供应商: %s", provider)
 	}
-	if key == "" && p.Info().Mode != ModeBrowser {
+	if key == "" && p.Info().Mode != ModeBrowser && !p.Info().KeyOptional {
 		return nil, errors.New("Key 不能为空")
 	}
 	name = strings.TrimSpace(name)
@@ -252,8 +267,9 @@ func (s *Service) query(acc *Account) (*Snapshot, error) {
 	if p.Info().Mode == ModeBrowser && s.browser == nil {
 		return nil, fmt.Errorf("「%s」需要通过浏览器界面查询，当前环境不支持", p.Info().Name)
 	}
-	snap, err := p.Query(&QueryContext{Account: acc, Browser: s.browser})
+	snap, err := p.Query(&QueryContext{Account: acc, Browser: s.browser, Context: context.Background()})
 	if err != nil {
+		s.reportQueryError(acc, err)
 		return nil, err
 	}
 	snap.AccountID = acc.ID

@@ -34,7 +34,7 @@ const isEdit = computed(() => !!props.account)
 const rules = computed(() => ({
   provider: [{ required: true, message: t('quota.account.chooseProvider'), trigger: 'change' }],
   key:
-    isEdit.value || currentProvider.value?.mode === 'browser'
+    isEdit.value || currentProvider.value?.mode === 'browser' || currentProvider.value?.keyOptional
       ? []
       : [{ required: true, message: t('quota.account.enterKey'), trigger: 'blur' }],
 }))
@@ -176,7 +176,13 @@ defineExpose({ testFill, testSubmit, testSearch })
       <a-form-item v-if="currentProvider?.mode !== 'browser'" :label="currentProvider?.keyLabel || 'Key'" name="key">
         <a-input-password
           v-model:value="formState.key"
-          :placeholder="isEdit ? t('quota.account.keepKey') : currentProvider?.keyHint || t('quota.account.enterKey')"
+          :placeholder="
+            isEdit
+              ? t('quota.account.keepKey')
+              : currentProvider?.keyOptional
+                ? t('quota.account.keyOptionalHint')
+                : currentProvider?.keyHint || t('quota.account.enterKey')
+          "
         />
       </a-form-item>
 

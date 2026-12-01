@@ -127,6 +127,7 @@ func (a *App) startup(ctx context.Context) {
 	a.initDatabase()
 	a.seedTestAccounts()
 	a.quotaSvc.SetBrowserRunner(quota.NewBrowserSessionManager(filepath.Join(a.dataDir, "quota-browser")))
+	quota.SetCacheDir(filepath.Join(a.dataDir, "cache"))
 	go a.pollQuota(ctx)
 
 	// 运行时诊断：渲染进程心跳看门狗（白屏 / 卡死探测）与运行时快照采样。

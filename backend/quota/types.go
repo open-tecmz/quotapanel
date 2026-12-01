@@ -21,6 +21,8 @@ type ProviderInfo struct {
 	KeyLabel    string `json:"keyLabel"`
 	KeyHint     string `json:"keyHint"`
 	DocsURL     string `json:"docsUrl"`
+	// KeyOptional 表示该 provider 可以不填 Key（凭证来自本机登录信息）。
+	KeyOptional bool `json:"keyOptional"`
 }
 
 // Account 是一条已添加的订阅账号（持久化模型）。
@@ -81,4 +83,6 @@ type Snapshot struct {
 	Summary     string    `json:"summary"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	Error       string    `json:"error,omitempty"`
+	// Stale 表示本次查询失败、展示的是上次成功的数据。
+	Stale bool `json:"stale,omitempty"`
 }

@@ -52,7 +52,7 @@ Account details, API keys and browser sessions stay on your machine. The app que
 
 ## Supported services
 
-17 sources; subscriptions that need a web login open a dedicated browser window, everything else uses an API key.
+28 sources; subscriptions that need a web login open a dedicated browser window, everything else uses an API key.
 
 | Service | Access | What it shows |
 |---------|--------|---------------|
@@ -73,6 +73,17 @@ Account details, API keys and browser sessions stay on your machine. The app que
 | Kimi API | API key | Open platform balance |
 | OpenRouter | API key | Consumption and limits for the current key |
 | OpenAI API | Admin key | Organization API cost over the last 30 days |
+| Antigravity | Local sign-in files (key optional) | Gemini and Claude 5-hour and weekly quota |
+| Alibaba Cloud Coding Plan | API key | 5-hour, weekly and monthly quota |
+| Chutes | API key | 4-hour and monthly quota |
+| Qwen Cloud Token Plan | Console cookie | 5-hour, weekly and monthly quota |
+| Factory Droid | API key (also accepts Cookie / Bearer) | 5-hour, weekly and monthly limits |
+| IBM Bob | API key | Monthly Bobcoins budget, summed per team |
+| Cline Pass | API key | 5-hour, weekly and monthly limits |
+| Synthetic | API key | Weekly quota (with 5-hour and search-hour fallbacks) |
+| DevPass | API key | Cycle quota and premium weekly quota |
+| Codebuff | API token | Credit balance and weekly rate limit |
+| Warp | API key | Monthly request quota plus bonus credits |
 
 All of these are on-site or internal usage endpoints without a stability guarantee: a redesign or a login policy change can break a query. The integration approach and response mappings live in [`docs/quota-research.md`](docs/quota-research.md); usually only the matching provider needs updating.
 

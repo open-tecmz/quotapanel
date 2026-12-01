@@ -183,6 +183,7 @@ export interface QuotaProviderInfo {
   keyLabel: string
   keyHint: string
   docsUrl: string
+  keyOptional?: boolean
 }
 
 export interface QuotaAccount {
@@ -225,6 +226,7 @@ export interface QuotaSnapshot {
   summary: string
   updatedAt: string
   error?: string
+  stale?: boolean
 }
 
 export interface VipInfo {

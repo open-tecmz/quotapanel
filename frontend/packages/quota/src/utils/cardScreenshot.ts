@@ -1,6 +1,14 @@
 import { designTokens } from '@quotapanel/ui/src/theme/tokens'
 import type { QuotaAccount, QuotaSnapshot } from '../api/main'
-import { firstLine, formatDateTime, hasResetTime, statusColor, statusLabel, aggregateStatus } from './format'
+import {
+  firstLine,
+  formatDateTime,
+  hasResetTime,
+  hasSnapshotData,
+  resolveSnapshotStatus,
+  statusColor,
+  statusLabel,
+} from './format'
 import { drawBrandLogo } from './brandLogo'
 
 type Locale = 'zh' | 'en'
@@ -37,6 +45,7 @@ const palette = {
   primaryBorder: 'rgba(1, 139, 141, 0.18)',
   track: designTokens.color.neutral[200],
   danger: designTokens.color.danger,
+  dangerText: '#b91c1c',
   dangerSoft: '#fef2f2',
   warning: '#f59e0b',
   warningText: designTokens.color.warningStrong,
@@ -184,6 +193,31 @@ function statusInfo(status: string | undefined, locale: Locale) {
   return { label: labels[key], ...colors[key] }
 }
 
+// Public images keep a fixed label: raw provider errors may embed keys, account
+// identifiers or page addresses, which do not belong in a shared screenshot.
+function failureLabel(locale: Locale): string {
+  return locale === 'en' ? 'Query failed' : '查询失败'
+}
+
+// A compact pill keeps the short label from looking like an empty full-width
+// placeholder bar inside the share image.
+function drawFailureNotice(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  centerY: number,
+  locale: Locale,
+  size: number
+) {
+  const label = failureLabel(locale)
+  ctx.font = font(size, 600)
+  const paddingX = 10
+  const width = ctx.measureText(label).width + paddingX * 2
+  const height = size + 12
+  fillRound(ctx, x, centerY - height / 2, width, height, height / 2, palette.dangerSoft)
+  text(ctx, label, x + paddingX, centerY, width - paddingX * 2, size, palette.dangerText, 600)
+  return width
+}
+
 function drawStatusPill(
   ctx: CanvasRenderingContext2D,
   label: string,
@@ -201,13 +235,28 @@ function drawStatusPill(
   return width
 }
 
+function staleLabel(locale: Locale): string {
+  return locale === 'en' ? 'Outdated' : '数据过期'
+}
+
+function drawStalePill(ctx: CanvasRenderingContext2D, right: number, centerY: number, locale: Locale): number {
+  const label = staleLabel(locale)
+  ctx.font = font(9, 600)
+  const padding = 7
+  const width = ctx.measureText(label).width + padding * 2
+  fillRound(ctx, right - width, centerY - 9, width, 18, 9, palette.neutralSoft)
+  text(ctx, label, right - width / 2, centerY, width - padding, 9, palette.soft, 600, 'center')
+  return width
+}
+
 function latestUpdate(snapshots: Record<number, QuotaSnapshot>): string {
   let latest = 0
   for (const snapshot of Object.values(snapshots)) {
+    if (!hasSnapshotData(snapshot)) continue
     const time = new Date(snapshot.updatedAt || '').getTime()
     if (!Number.isNaN(time) && time > latest) latest = time
   }
-  return formatDateTime(latest ? new Date(latest).toISOString() : new Date().toISOString())
+  return latest ? formatDateTime(new Date(latest).toISOString()) : '-'
 }
 
 interface StatusCounts {
@@ -226,11 +275,7 @@ function countStatuses(accounts: QuotaAccount[], snapshots: Record<number, Quota
       counts.unknown += 1
       continue
     }
-    if (snapshot.error) {
-      counts.exceeded += 1
-      continue
-    }
-    const status = aggregateStatus(snapshot.status, snapshot.windows)
+    const status = resolveSnapshotStatus(snapshot)
     if (status === 'exceeded') counts.exceeded += 1
     else if (status === 'warning') counts.warning += 1
     else if (status === 'ok' || status === 'active') counts.ok += 1
@@ -299,7 +344,7 @@ function drawHeader(
     [locale === 'en' ? 'Exceeded' : '已超限', counts.exceeded, palette.danger],
   ]
   if (counts.unknown > 0) {
-    chips.push([locale === 'en' ? 'Not checked' : '未查询', counts.unknown, palette.soft])
+    chips.push([locale === 'en' ? 'Unknown' : '未知', counts.unknown, palette.soft])
   }
   for (const [label, count, color] of chips) {
     const widthOfChip = drawChip(ctx, x, y, label, count, color)
@@ -309,11 +354,12 @@ function drawHeader(
 }
 
 function rowCount(snapshot?: QuotaSnapshot): number {
-  if (!snapshot || snapshot.error) return 1
+  if (!snapshot) return 1
+  if (!hasSnapshotData(snapshot)) return 1
   const windows = (snapshot.windows || []).slice(0, 3)
-  if (windows.length > 0) return windows.length
   const stats = [...(snapshot.balances || []), ...(snapshot.stats || [])].slice(0, 3)
-  return Math.max(1, stats.length)
+  const dataRows = windows.length > 0 ? windows.length : Math.max(1, stats.length)
+  return dataRows + (snapshot.error ? 1 : 0)
 }
 
 function longCardHeight(account: QuotaAccount, snapshot: QuotaSnapshot | undefined, includeNote: boolean): number {
@@ -340,16 +386,24 @@ function drawLongCard(
   const subtitle = !plan || plan === provider ? provider : `${provider} · ${plan}`
   const noteHeight = includeNote && account.note ? 14 : 0
 
-  text(ctx, account.name, x + 12, y + 20, width - 100, 13, palette.text, 650)
+  const status = snapshot
+    ? statusInfo(resolveSnapshotStatus(snapshot), locale)
+    : { label: locale === 'en' ? 'Not checked' : '未查询', fg: palette.soft, bg: palette.neutralSoft }
+  ctx.font = font(9, 600)
+  const statusWidth = ctx.measureText(status.label).width + 16
+  const staleWidth = snapshot?.stale ? ctx.measureText(staleLabel(locale)).width + 14 + 6 : 0
+  const titleWidth = width - 12 - statusWidth - staleWidth - 12
+
+  text(ctx, account.name, x + 12, y + 20, titleWidth, 13, palette.text, 650)
   text(ctx, subtitle, x + 12, y + 36, width - 100, 10, palette.muted)
   if (noteHeight > 0) {
     text(ctx, firstLine(account.note), x + 12, y + 50, width - 100, 9, palette.soft)
   }
 
-  const status = snapshot
-    ? statusInfo(snapshot.error ? 'exceeded' : aggregateStatus(snapshot.status, snapshot.windows), locale)
-    : { label: locale === 'en' ? 'Not checked' : '未查询', fg: palette.soft, bg: palette.neutralSoft }
-  drawStatusPill(ctx, status.label, status.fg, status.bg, x + width - 12, y + 20)
+  const drawnStatusWidth = drawStatusPill(ctx, status.label, status.fg, status.bg, x + width - 12, y + 20)
+  if (snapshot?.stale) {
+    drawStalePill(ctx, x + width - 12 - drawnStatusWidth - 6, y + 20, locale)
+  }
 
   let rowY = y + 48 + noteHeight
   if (!snapshot) {
@@ -364,12 +418,6 @@ function drawLongCard(
       400,
       'center'
     )
-    return
-  }
-
-  if (snapshot.error) {
-    fillRound(ctx, x + 12, rowY - 10, width - 24, 34, 8, palette.dangerSoft)
-    text(ctx, snapshot.error, x + 20, rowY + 7, width - 40, 9.5, palette.danger)
     return
   }
 
@@ -399,30 +447,35 @@ function drawLongCard(
       }
       rowY += 34
     }
-    return
-  }
-
-  const stats = [...(snapshot.balances || []), ...(snapshot.stats || [])].slice(0, 3)
-  if (stats.length > 0) {
-    for (const stat of stats) {
-      text(ctx, stat.label, x + 12, rowY, width - 120, 10, palette.muted)
-      text(ctx, stat.value, x + width - 12, rowY, 110, 10, stat.muted ? palette.soft : palette.text, 600, 'right')
-      rowY += 34
+  } else {
+    const stats = [...(snapshot.balances || []), ...(snapshot.stats || [])].slice(0, 3)
+    if (stats.length > 0) {
+      for (const stat of stats) {
+        text(ctx, stat.label, x + 12, rowY, width - 120, 10, palette.muted)
+        text(ctx, stat.value, x + width - 12, rowY, 110, 10, stat.muted ? palette.soft : palette.text, 600, 'right')
+        rowY += 34
+      }
     }
-    return
   }
 
-  text(
-    ctx,
-    locale === 'en' ? 'No quota data' : '暂无额度信息',
-    x + width / 2,
-    rowY + 10,
-    width - 24,
-    10,
-    palette.soft,
-    400,
-    'center'
-  )
+  if (snapshot.error) {
+    drawFailureNotice(ctx, x + 12, rowY + 7, locale, 9.5)
+    rowY += 34
+  }
+
+  if (!hasSnapshotData(snapshot) && !snapshot.error) {
+    text(
+      ctx,
+      locale === 'en' ? 'No quota data' : '暂无额度信息',
+      x + width / 2,
+      rowY + 10,
+      width - 24,
+      10,
+      palette.soft,
+      400,
+      'center'
+    )
+  }
 }
 
 function drawFooter(ctx: CanvasRenderingContext2D, width: number, footerTop: number, website: string, locale: Locale) {
@@ -532,11 +585,11 @@ export function renderCardScreenshot(
   const cardWidth = width - padding * 2
   const windows = snapshot?.windows || []
   const stats = [...(snapshot?.balances || []), ...(snapshot?.stats || [])]
-  const contentHeight = snapshot?.error
-    ? 42
-    : snapshot
-      ? windows.length * 39 + stats.length * 20 + (snapshot.summary ? 18 : 0)
-      : 24
+  const dataHeight = hasSnapshotData(snapshot)
+    ? windows.length * 39 + stats.length * 20 + (snapshot?.summary ? 18 : 0)
+    : 0
+  const errorHeight = snapshot?.error ? 42 : 0
+  const contentHeight = snapshot ? Math.max(24, dataHeight + errorHeight) : 24
   const cardFooterTop = Math.max(214, 124 + contentHeight + 12)
   const cardHeight = cardFooterTop + 42
   const footerTop = padding + cardHeight + 18
@@ -569,56 +622,17 @@ export function renderCardScreenshot(
   const subtitle = !plan || plan === provider ? provider : `${provider} · ${plan}`
   text(ctx, subtitle, 66, 48, cardWidth - 190, 11, palette.soft)
 
-  const snapStatus = aggregateStatus(snapshot?.error ? 'exceeded' : snapshot?.status, snapshot?.windows || [])
   const status = snapshot
-    ? statusInfo(snapshot.error ? 'exceeded' : snapStatus, locale)
+    ? statusInfo(resolveSnapshotStatus(snapshot), locale)
     : { label: locale === 'en' ? 'Not checked' : '未查询', fg: palette.soft, bg: palette.neutralSoft }
   fillRound(ctx, cardWidth - 104, 22, 86, 26, 13, status.bg)
   text(ctx, status.label, cardWidth - 61, 35, 76, 12, status.fg, 500, 'center')
 
   if (account.note) text(ctx, firstLine(account.note), 66, 71, cardWidth - 82, 11, palette.muted)
-  text(ctx, account.keyMasked, 66, account.note ? 89 : 76, cardWidth - 82, 11, palette.soft)
   line(ctx, 16, 106, cardWidth - 16)
 
   let y = 124
-  if (snapshot?.error) {
-    fillRound(ctx, 16, y - 10, cardWidth - 32, 42, 8, palette.dangerSoft)
-    text(ctx, snapshot.error, 26, y + 10, cardWidth - 52, 12, palette.danger)
-  } else if (snapshot) {
-    for (const window of windows) {
-      text(ctx, window.label, 16, y, 250, 11, palette.muted)
-      text(
-        ctx,
-        window.detail || `${Math.round(window.percent)}%`,
-        cardWidth - 16,
-        y,
-        180,
-        11,
-        palette.muted,
-        400,
-        'right'
-      )
-      const barWidth = cardWidth - 32
-      fillRound(ctx, 16, y + 11, barWidth, 6, 3, palette.track)
-      const percent = Math.max(0, Math.min(100, window.percent))
-      if (percent > 0) {
-        fillRound(ctx, 16, y + 11, (barWidth * percent) / 100, 6, 3, statusColor(window.status))
-      }
-      if (hasResetTime(window.resetAt)) {
-        const resetLabel = locale === 'en' ? 'Resets' : '重置时间'
-        text(ctx, `${resetLabel}：${window.resetAt}`, 16, y + 27, barWidth, 10, palette.soft)
-      }
-      y += 39
-    }
-    for (const stat of stats) {
-      text(ctx, stat.label, 16, y, 240, 11, palette.muted)
-      text(ctx, stat.value, cardWidth - 16, y, 244, 11, stat.muted ? palette.soft : palette.text, 500, 'right')
-      y += 20
-    }
-    if (snapshot.summary) {
-      text(ctx, snapshot.summary, 16, y + 2, cardWidth - 32, 11, palette.primaryHover)
-    }
-  } else {
+  if (!snapshot) {
     text(
       ctx,
       locale === 'en' ? 'Refresh to check quota' : '点击刷新查询额度',
@@ -628,13 +642,59 @@ export function renderCardScreenshot(
       12,
       palette.soft
     )
+  } else {
+    if (hasSnapshotData(snapshot)) {
+      for (const window of windows) {
+        text(ctx, window.label, 16, y, 250, 11, palette.muted)
+        text(
+          ctx,
+          window.detail || `${Math.round(window.percent)}%`,
+          cardWidth - 16,
+          y,
+          180,
+          11,
+          palette.muted,
+          400,
+          'right'
+        )
+        const barWidth = cardWidth - 32
+        fillRound(ctx, 16, y + 11, barWidth, 6, 3, palette.track)
+        const percent = Math.max(0, Math.min(100, window.percent))
+        if (percent > 0) {
+          fillRound(ctx, 16, y + 11, (barWidth * percent) / 100, 6, 3, statusColor(window.status))
+        }
+        if (hasResetTime(window.resetAt)) {
+          const resetLabel = locale === 'en' ? 'Resets' : '重置时间'
+          text(ctx, `${resetLabel}：${window.resetAt}`, 16, y + 27, barWidth, 10, palette.soft)
+        }
+        y += 39
+      }
+      for (const stat of stats) {
+        text(ctx, stat.label, 16, y, 240, 11, palette.muted)
+        text(ctx, stat.value, cardWidth - 16, y, 244, 11, stat.muted ? palette.soft : palette.text, 500, 'right')
+        y += 20
+      }
+      if (snapshot.summary) {
+        text(ctx, snapshot.summary, 16, y + 2, cardWidth - 32, 11, palette.primaryHover)
+        y += 18
+      }
+    } else if (!snapshot.error) {
+      text(ctx, locale === 'en' ? 'No quota data' : '暂无额度信息', 16, y + 10, cardWidth - 32, 12, palette.soft)
+    }
+    if (snapshot.error) {
+      drawFailureNotice(ctx, 16, y + 11, locale, 12)
+      y += 42
+    }
   }
 
   line(ctx, 16, cardFooterTop, cardWidth - 16)
-  const time = snapshot?.updatedAt
-    ? `${locale === 'en' ? 'Quota updated' : '额度更新于'} ${formatDateTime(snapshot.updatedAt)}`
-    : `${locale === 'en' ? 'Account updated' : '账号更新于'} ${formatDateTime(account.updatedAt)}`
-  text(ctx, time, 16, cardFooterTop + 20, cardWidth - 32, 11, palette.soft)
+  const time = !snapshot
+    ? `${locale === 'en' ? 'Account updated' : '账号更新于'} ${formatDateTime(account.updatedAt)}`
+    : snapshot.error && !snapshot.stale
+      ? `${locale === 'en' ? 'Query failed at' : '查询失败于'} ${formatDateTime(snapshot.updatedAt)}`
+      : `${locale === 'en' ? 'Quota updated' : '额度更新于'} ${formatDateTime(snapshot.updatedAt)}`
+  const timeText = snapshot?.stale ? `${time} · ${staleLabel(locale)}` : time
+  text(ctx, timeText, 16, cardFooterTop + 20, cardWidth - 32, 11, snapshot?.stale ? palette.muted : palette.soft)
   ctx.restore()
 
   line(ctx, padding, footerTop, width - padding)

@@ -2,6 +2,8 @@ package quota
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -242,5 +244,16 @@ func TestProviderWindowClassification(t *testing.T) {
 	}
 	if got := kimiWindowLabel(300, "TIME_UNIT_MINUTE"); got != "5 小时" {
 		t.Fatalf("Kimi 窗口标签得到 %q", got)
+	}
+}
+
+// TestBrowserFetchReportsLoginExpired 验证站点返回 401/403 时给出可识别的登录失效错误。
+func TestBrowserFetchReportsLoginExpired(t *testing.T) {
+	for _, status := range []int{401, 403} {
+		runner := fakeBrowserRunner{result: fmt.Sprintf(`{"status":%d,"body":null}`, status)}
+		err := browserFetch(&QueryContext{Account: &Account{ID: 1}, Browser: runner}, "https://example.com", "1", &struct{}{})
+		if !errors.Is(err, ErrLoginExpired) {
+			t.Fatalf("HTTP %d 应返回登录失效错误，实际: %v", status, err)
+		}
 	}
 }

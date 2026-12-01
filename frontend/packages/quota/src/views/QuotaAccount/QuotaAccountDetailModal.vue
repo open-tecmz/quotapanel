@@ -11,7 +11,10 @@
       <div class="detail-head">
         <div class="flex items-center justify-between gap-3 min-w-0">
           <div class="text-[13px] font-semibold text-gray-900 truncate min-w-0">{{ subtitle }}</div>
-          <a-tag :color="tagColor" class="!mr-0 shrink-0">{{ tagLabel }}</a-tag>
+          <div class="flex items-center gap-1 shrink-0">
+            <a-tag v-if="isStale" color="default" class="!mr-0">{{ t('quota.account.statusStale') }}</a-tag>
+            <a-tag :color="tagColor" class="!mr-0">{{ tagLabel }}</a-tag>
+          </div>
         </div>
         <div
           v-if="snapshot?.accountName && snapshot.accountName !== account.name"
@@ -27,9 +30,7 @@
         </div>
       </div>
 
-      <div v-if="snapshot?.error" class="detail-error">{{ snapshot.error }}</div>
-
-      <template v-else-if="snapshot">
+      <template v-if="snapshot">
         <!-- 额度窗口：展示该订阅的每一种额度窗口 -->
         <section v-if="snapshot.windows.length" class="detail-section">
           <div class="section-title">
@@ -98,11 +99,19 @@
         <div v-if="snapshot.summary" class="detail-summary">{{ snapshot.summary }}</div>
 
         <div
-          v-if="!snapshot.windows.length && !snapshot.balances.length && !snapshot.stats.length && !snapshot.summary"
+          v-if="
+            !snapshot.windows.length &&
+            !snapshot.balances.length &&
+            !snapshot.stats.length &&
+            !snapshot.summary &&
+            !snapshot.error
+          "
           class="detail-empty"
         >
           {{ t('quota.account.detailEmpty') }}
         </div>
+
+        <div v-if="snapshot.error" class="detail-error">{{ snapshot.error }}</div>
       </template>
 
       <div v-else class="detail-empty">
@@ -125,9 +134,9 @@ import { useI18n } from 'vue-i18n'
 import { BarChart3, Coins, Gauge, RotateCcw } from 'lucide-vue-next'
 import type { QuotaAccount, QuotaSnapshot } from '../../api/main'
 import {
-  aggregateStatus,
   formatDateTime,
   hasResetTime,
+  resolveSnapshotStatus,
   statusColor,
   statusTagColor,
   statusTextKey,
@@ -151,7 +160,11 @@ function handleCancel() {
 }
 
 const updateTimeText = computed(() => {
-  if (props.snapshot?.updatedAt) return t('quota.account.updatedAt', { time: formatDateTime(props.snapshot.updatedAt) })
+  const snapshot = props.snapshot
+  if (snapshot?.error && !snapshot.stale) {
+    return t('quota.account.queryFailedAt', { time: formatDateTime(snapshot.updatedAt) })
+  }
+  if (snapshot?.updatedAt) return t('quota.account.updatedAt', { time: formatDateTime(snapshot.updatedAt) })
   if (props.account?.updatedAt)
     return t('quota.account.accountUpdatedAt', { time: formatDateTime(props.account.updatedAt) })
   return '-'
@@ -165,10 +178,8 @@ const subtitle = computed(() => {
   return merged || props.account?.name || ''
 })
 
-const currentStatus = computed(() => {
-  if (props.snapshot?.error) return 'exceeded'
-  return aggregateStatus(props.snapshot?.status, props.snapshot?.windows)
-})
+const currentStatus = computed(() => resolveSnapshotStatus(props.snapshot))
+const isStale = computed(() => Boolean(props.snapshot?.stale))
 
 const tagColor = computed(() => statusTagColor(currentStatus.value))
 

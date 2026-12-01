@@ -1,4 +1,5 @@
 import { designTokens } from '@quotapanel/ui/src/theme/tokens'
+import type { QuotaSnapshot } from '../api/main'
 
 // 将 ISO 时间字符串格式化为本地可读时间（YYYY-MM-DD HH:mm）。
 export function formatDateTime(v: string | null | undefined): string {
@@ -97,4 +98,24 @@ export function statusTextKey(
     default:
       return 'statusUnknown'
   }
+}
+
+// 判断快照是否带有可展示的额度数据（纯错误快照不算）。
+export function hasSnapshotData(snapshot: QuotaSnapshot | undefined): boolean {
+  if (!snapshot) return false
+  return (
+    Boolean(snapshot.status) ||
+    Boolean(snapshot.plan) ||
+    Boolean(snapshot.summary) ||
+    (snapshot.windows?.length || 0) > 0 ||
+    (snapshot.balances?.length || 0) > 0 ||
+    (snapshot.stats?.length || 0) > 0
+  )
+}
+
+// 统一状态口径：过期时保留上次状态；只有首次失败（无数据）才显示未知。
+export function resolveSnapshotStatus(snapshot: QuotaSnapshot | undefined): string | undefined {
+  if (!snapshot) return undefined
+  if (snapshot.error && !snapshot.stale) return 'unknown'
+  return aggregateStatus(snapshot.status, snapshot.windows)
 }

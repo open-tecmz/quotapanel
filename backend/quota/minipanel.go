@@ -43,6 +43,9 @@ type miniPanelItemView struct {
 	Meta       string
 	Badge      string
 	BadgeClass string
+	Stale      bool
+	StaleText  string
+	HasData    bool
 	Plan       string
 	Error      string
 	Empty      string
@@ -79,6 +82,7 @@ type miniTexts struct {
 	StatusWarning  string
 	StatusExceeded string
 	StatusUnknown  string
+	Stale          string
 	More           string // 含一个 %d 占位符
 }
 
@@ -96,6 +100,7 @@ func miniTextsFor(locale string) miniTexts {
 			StatusWarning:  "Low",
 			StatusExceeded: "Exceeded",
 			StatusUnknown:  "Unknown",
+			Stale:          "Outdated",
 			More:           "%d more",
 		}
 	}
@@ -111,6 +116,7 @@ func miniTextsFor(locale string) miniTexts {
 		StatusWarning:  "即将用尽",
 		StatusExceeded: "已超限",
 		StatusUnknown:  "未知",
+		Stale:          "数据过期",
 		More:           "还有 %d 项",
 	}
 }
@@ -156,16 +162,16 @@ func miniPanelItemViewFor(acc AccountView, snap *Snapshot, tx miniTexts) miniPan
 		Empty: tx.NotQueried,
 	}
 	item.Badge, item.BadgeClass = miniStatusBadge(snap, tx)
-
-	switch {
-	case snap == nil:
-		return item
-	case snap.Error != "":
-		item.Error = snap.Error
+	if snap == nil {
 		return item
 	}
 
+	item.Stale = snap.Stale
+	item.StaleText = tx.Stale
+	item.Error = snap.Error
 	item.Plan = snap.Plan
+	item.HasData = snap.Plan != "" || len(snap.Windows) > 0 || len(snap.Balances) > 0 || len(snap.Stats) > 0
+
 	if len(snap.Windows) > 0 {
 		for _, w := range snap.Windows[:min(miniMaxWindows, len(snap.Windows))] {
 			item.Windows = append(item.Windows, miniWindowViewFor(w))
@@ -222,11 +228,7 @@ func miniStatusBadge(snap *Snapshot, tx miniTexts) (text string, class string) {
 	if snap == nil {
 		return tx.NotQueried, "neutral"
 	}
-	status := snap.Status
-	if snap.Error != "" {
-		status = "exceeded"
-	}
-	switch status {
+	switch snap.Status {
 	case "ok", "active":
 		return tx.StatusOk, "ok"
 	case "warning":
@@ -276,8 +278,7 @@ func MiniPanelHeight(accounts []AccountView, snaps map[uint]*Snapshot) int {
 			height += 18
 		}
 		if snap.Error != "" {
-			height += 44
-			continue
+			height += 22
 		}
 		rows := len(snap.Windows)
 		if rows == 0 {
@@ -307,7 +308,7 @@ func langCode(locale string) string {
 func latestUpdateText(snaps map[uint]*Snapshot) string {
 	var newest time.Time
 	for _, s := range snaps {
-		if s != nil && s.UpdatedAt.After(newest) {
+		if SnapshotHasData(s) && s.UpdatedAt.After(newest) {
 			newest = s.UpdatedAt
 		}
 	}

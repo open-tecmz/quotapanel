@@ -1,6 +1,7 @@
 package quota
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -61,6 +62,29 @@ func TestCanAutoQuery(t *testing.T) {
 				t.Fatalf("canAutoQuery = %v, 期望 %v", got, c.want)
 			}
 		})
+	}
+}
+
+// sessionInvalidatingBrowser 记录被标记登录失效的账号，用于验证错误上报。
+type sessionInvalidatingBrowser struct {
+	sessionBrowser
+	invalidated uint
+}
+
+func (b *sessionInvalidatingBrowser) Invalidate(id uint) { b.invalidated = id }
+
+// TestReportQueryErrorPausesAutoQuery 验证只有登录失效错误才会暂停自动查询。
+func TestReportQueryErrorPausesAutoQuery(t *testing.T) {
+	browser := &sessionInvalidatingBrowser{}
+	s := NewService()
+	s.SetBrowserRunner(browser)
+	s.reportQueryError(&Account{ID: 7}, ErrLoginExpired)
+	if browser.invalidated != 7 {
+		t.Fatalf("登录失效应标记账号 7，实际 %d", browser.invalidated)
+	}
+	s.reportQueryError(&Account{ID: 8}, errors.New("网络错误"))
+	if browser.invalidated != 7 {
+		t.Fatalf("非登录失效错误不应标记账号，实际 %d", browser.invalidated)
 	}
 }
 

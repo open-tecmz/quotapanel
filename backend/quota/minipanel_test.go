@@ -129,6 +129,42 @@ func TestBuildMiniPanelHTMLEmptyAndEnglish(t *testing.T) {
 	}
 }
 
+func TestBuildMiniPanelHTMLStaleKeepsData(t *testing.T) {
+	accounts := []AccountView{{ID: 1, Provider: "deepseek", ProviderName: "DeepSeek API", Name: "DeepSeek"}}
+	snaps := map[uint]*Snapshot{1: {
+		AccountID: 1,
+		Status:    "ok",
+		Stale:     true,
+		Error:     "HTTP 401: invalid key",
+		Windows:   []Window{{Key: "daily", Label: "今日", Percent: 42, Status: "ok", Detail: "42%"}},
+		UpdatedAt: time.Now(),
+	}}
+	html := BuildMiniPanelHTML(accounts, snaps, "zh")
+	for _, want := range []string{"数据过期", "正常", "今日", "42%", "HTTP 401: invalid key"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("过期快照应同时展示 %q", want)
+		}
+	}
+	if strings.Contains(html, "已超限") {
+		t.Error("查询失败不应显示为已超限")
+	}
+}
+
+func TestBuildMiniPanelHTMLErrorOnlyShowsUnknown(t *testing.T) {
+	accounts := []AccountView{{ID: 1, Provider: "deepseek", ProviderName: "DeepSeek API", Name: "DeepSeek"}}
+	snaps := map[uint]*Snapshot{1: {AccountID: 1, Error: "HTTP 401"}}
+	html := BuildMiniPanelHTML(accounts, snaps, "zh")
+	if !strings.Contains(html, "未知") {
+		t.Error("首次失败应显示未知")
+	}
+	if strings.Contains(html, "数据过期") {
+		t.Error("首次失败没有旧数据，不应显示数据过期")
+	}
+	if !strings.Contains(html, "HTTP 401") {
+		t.Error("应保留错误信息")
+	}
+}
+
 func TestMiniPanelHeightBounds(t *testing.T) {
 	if got := MiniPanelHeight(nil, nil); got < 160 || got > 620 {
 		t.Errorf("空列表高度越界: %d", got)

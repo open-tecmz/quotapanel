@@ -2,6 +2,7 @@ package quota
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -22,6 +23,9 @@ type browserResponse struct {
 	Body   json.RawMessage `json:"body"`
 }
 
+// ErrLoginExpired 表示站点已判定当前登录失效，需要用户重新登录。
+var ErrLoginExpired = errors.New("登录已过期，请重新登录")
+
 func browserFetch(qc *QueryContext, pageURL, script string, out any) error {
 	if qc.Browser == nil {
 		return fmt.Errorf("浏览器查询不可用")
@@ -35,7 +39,7 @@ func browserFetch(qc *QueryContext, pageURL, script string, out any) error {
 		return fmt.Errorf("额度响应格式错误: %w", err)
 	}
 	if res.Status == 401 || res.Status == 403 {
-		return fmt.Errorf("登录已过期，请重新登录")
+		return ErrLoginExpired
 	}
 	if res.Status < 200 || res.Status >= 300 {
 		return fmt.Errorf("额度查询失败：HTTP %d", res.Status)

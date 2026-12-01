@@ -1,6 +1,7 @@
 package quota
 
 import (
+	"context"
 	"sort"
 	"time"
 )
@@ -41,6 +42,14 @@ func normalizeStatus(status string, percent float64) string {
 
 func now() time.Time { return time.Now() }
 
+// SnapshotHasData 判断快照是否带有可展示的额度数据（纯错误快照不算）。
+func SnapshotHasData(s *Snapshot) bool {
+	if s == nil {
+		return false
+	}
+	return s.Status != "" || s.Plan != "" || s.Summary != "" || len(s.Windows) > 0 || len(s.Balances) > 0 || len(s.Stats) > 0
+}
+
 // truncateText 截断过长文本，用于日志与错误提示中展示原始响应片段。
 func truncateText(s string, n int) string {
 	if len(s) <= n {
@@ -65,6 +74,8 @@ type BrowserRunner interface {
 type QueryContext struct {
 	Account *Account
 	Browser BrowserRunner
+	// Context 用于多步查询的整体超时控制；由 service.query 注入，未注入时按 Background 处理。
+	Context context.Context
 }
 
 // Provider 是所有额度供应商需要实现的统一接口。

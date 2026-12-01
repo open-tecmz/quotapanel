@@ -48,6 +48,8 @@ body{
 .badge.warning{color:var(--warning);background:rgba(245,158,11,.16)}
 .badge.danger{color:var(--danger);background:rgba(239,68,68,.14)}
 .badge.neutral{color:var(--faint);background:rgba(148,163,184,.16)}
+.badge.stale{color:var(--faint);background:rgba(148,163,184,.16)}
+.item-badges{display:flex;align-items:center;gap:4px;flex-shrink:0}
 .win{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;align-items:center;column-gap:8px;margin-top:6px}
 .wlabel{font-size:10px;color:var(--muted);max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar{position:relative;display:block;height:5px;border-radius:999px;background:var(--track);overflow:hidden}
@@ -85,12 +87,12 @@ body{
   <div class="item" data-action="open" data-id="{{.ID}}">
     <div class="item-head">
       <span class="name">{{.Name}}</span>
-      <span class="badge {{.BadgeClass}}">{{.Badge}}</span>
+      <span class="item-badges">
+        {{if .Stale}}<span class="badge stale">{{.StaleText}}</span>{{end}}
+        <span class="badge {{.BadgeClass}}">{{.Badge}}</span>
+      </span>
     </div>
     <div class="meta">{{.Meta}}</div>
-    {{if .Error}}
-    <div class="error">{{.Error}}</div>
-    {{else}}
     {{if .Plan}}<div class="plan">{{.Plan}}</div>{{end}}
     {{if .Windows}}
     {{range .Windows}}
@@ -107,11 +109,10 @@ body{
       <span class="stat-value">{{.Value}}</span>
     </div>
     {{end}}
-    {{else}}
-    <div class="plan">{{.Empty}}</div>
     {{end}}
+    {{if .Error}}<div class="error">{{.Error}}</div>{{end}}
+    {{if not .HasData}}{{if not .Error}}<div class="plan">{{.Empty}}</div>{{end}}{{end}}
     {{if .More}}<div class="more">{{.More}}</div>{{end}}
-    {{end}}
   </div>
   {{end}}
 </div>

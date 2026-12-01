@@ -52,7 +52,7 @@
 
 ## 支持的服务
 
-17 个来源，接入方式分两类：需要网页登录的走独立浏览器窗口，其余用 API Key。
+28 个来源，接入方式分两类：需要网页登录的走独立浏览器窗口，其余用 API Key。
 
 | 服务 | 接入 | 显示内容 |
 |------|------|----------|
@@ -73,6 +73,17 @@
 | Kimi API | API Key | 开放平台余额 |
 | OpenRouter | API Key | 当前 Key 的消费与限额 |
 | OpenAI API | Admin Key | 组织近 30 天的 API 费用 |
+| Antigravity | 本机登录文件（可留空） | Gemini 与 Claude 的 5 小时、每周额度 |
+| 阿里云 Coding Plan | API Key | 5 小时、每周与月度配额 |
+| Chutes | API Key | 4 小时与月度额度 |
+| Qwen Cloud Token Plan | 控制台 Cookie | 5 小时、每周与月度配额 |
+| Factory Droid | API Key（兼容 Cookie / Bearer） | 5 小时、每周与月度额度 |
+| IBM Bob | API Key | 月度 Bobcoins 预算（按 team 汇总） |
+| Cline Pass | API Key | 5 小时、每周与月度额度 |
+| Synthetic | API Key | 每周额度（含 5 小时与搜索小时回退） |
+| DevPass | API Key | 周期额度与每周高级额度 |
+| Codebuff | API Token | 积分余额与每周速率 |
+| Warp | API Key | 月度请求额度与赠送额度 |
 
 这些接口都是各家站内或内部用量接口，没有稳定性承诺，平台改版或登录策略调整时可能失效。接入方式与响应映射记录在 [`docs/quota-research.md`](docs/quota-research.md)，改版时只需更新对应的 provider。
 

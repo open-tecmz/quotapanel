@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"sort"
 
 	"quotapanel/backend/base/platform"
@@ -71,29 +72,105 @@ func (a *App) refreshQuotas() {
 	}
 	defer a.quotaQueryMu.Unlock()
 
+	_, _ = a.queryAllAndPublish()
+}
+
+// queryAllNow 串行执行一次全量查询并发布结果（供用户手动刷新使用）。
+func (a *App) queryAllNow() ([]*quota.Snapshot, error) {
+	if a.quotaSvc == nil {
+		return nil, fmt.Errorf("额度服务不可用")
+	}
+	a.quotaQueryMu.Lock()
+	defer a.quotaQueryMu.Unlock()
+	return a.queryAllAndPublish()
+}
+
+// queryAllAndPublish 查询全部账号、合并缓存并推送给前端与迷你面板。
+// 调用方负责持有 quotaQueryMu。
+func (a *App) queryAllAndPublish() ([]*quota.Snapshot, error) {
 	snaps, err := a.quotaSvc.QueryAll()
 	if err != nil {
-		return
+		return nil, err
 	}
-	a.storeQuotaSnapshots(snaps)
+	snaps = a.mergeQuotaSnapshots(snaps)
 	if a.ctx != nil {
 		runtime.EventsEmit(a.ctx, "quota:snapshots", snaps)
 	}
 	platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+	return snaps, nil
 }
 
-// storeQuotaSnapshots 合并写入额度快照缓存。
-func (a *App) storeQuotaSnapshots(snaps []*quota.Snapshot) {
+// queryAccountNow 串行执行一次单账号查询并发布结果。
+func (a *App) queryAccountNow(id uint) (*quota.Snapshot, error) {
+	if a.quotaSvc == nil {
+		return nil, fmt.Errorf("额度服务不可用")
+	}
+	a.quotaQueryMu.Lock()
+	defer a.quotaQueryMu.Unlock()
+	return a.queryAccountWithStale(id)
+}
+
+// queryAccountWithStale 查询单个账号；失败且已有上次成功数据时，
+// 返回保留旧值并标记 Stale 的快照，避免一次失败冲掉上次额度。
+func (a *App) queryAccountWithStale(id uint) (*quota.Snapshot, error) {
+	snap, err := a.quotaSvc.QueryAccount(id)
+	if err != nil {
+		old := a.getQuotaSnapshot(id)
+		if !quota.SnapshotHasData(old) {
+			return nil, err
+		}
+		merged := a.mergeQuotaSnapshots([]*quota.Snapshot{{
+			AccountID: id,
+			Provider:  old.Provider,
+			Error:     err.Error(),
+		}})
+		platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+		return merged[0], nil
+	}
+	a.storeQuotaSnapshot(snap)
+	platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+	return snap, nil
+}
+
+// mergeQuotaSnapshots 合并写入额度快照缓存：
+// 查询失败（Error 非空）时若已有上次成功数据，复制旧快照并标记 Stale，
+// 保留旧的 UpdatedAt；否则原样写入。返回合并后的切片供前端回显。
+func (a *App) mergeQuotaSnapshots(snaps []*quota.Snapshot) []*quota.Snapshot {
 	a.quotaSnapMu.Lock()
 	defer a.quotaSnapMu.Unlock()
 	if a.quotaSnaps == nil {
 		a.quotaSnaps = make(map[uint]*quota.Snapshot)
 	}
+	out := make([]*quota.Snapshot, 0, len(snaps))
 	for _, s := range snaps {
-		if s != nil {
-			a.quotaSnaps[s.AccountID] = s
+		if s == nil {
+			continue
 		}
+		merged := s
+		if s.Error != "" {
+			if old := a.quotaSnaps[s.AccountID]; quota.SnapshotHasData(old) {
+				copied := *old
+				copied.Error = s.Error
+				copied.Stale = true
+				merged = &copied
+			}
+		}
+		a.quotaSnaps[merged.AccountID] = merged
+		out = append(out, merged)
 	}
+	return out
+}
+
+// storeQuotaSnapshots 合并写入额度快照缓存（保留给测试与兼容调用）。
+func (a *App) storeQuotaSnapshots(snaps []*quota.Snapshot) {
+	a.mergeQuotaSnapshots(snaps)
+}
+
+// getQuotaSnapshot 返回某个账号当前缓存的快照（只读）。
+func (a *App) getQuotaSnapshot(id uint) *quota.Snapshot {
+	a.quotaSnapMu.Lock()
+	defer a.quotaSnapMu.Unlock()
+	return a.quotaSnaps[id]
 }
 
 // storeQuotaSnapshot 写入单个账号的额度快照缓存。

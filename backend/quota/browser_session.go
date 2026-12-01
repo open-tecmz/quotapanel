@@ -21,7 +21,8 @@ import (
 )
 
 // BrowserSessionManager 用独立 Chrome 应用窗口承载网页登录。
-// 每个账号使用独立的浏览器资料目录，Cookie 由 Chrome 自身保存，应用不复制登录令牌。
+// 每个账号使用独立的浏览器资料目录；会话级 Cookie 会落盘并在下次查询前回注，
+// 应用不导出访问令牌，只在同一浏览器资料内恢复登录态。
 type BrowserSessionManager struct {
 	root     string
 	mu       sync.Mutex
@@ -34,6 +35,9 @@ type browserAccount struct {
 	cmd          *exec.Cmd
 	headless     bool
 	done         chan struct{}
+	// authFailedAt 记录最近一次站点判定登录失效的时间；置位后自动查询跳过该账号，
+	// 直到重新登录或手动查询成功，避免每个轮询周期都重新拉起浏览器。
+	authFailedAt time.Time
 }
 
 func (a *browserAccount) track(cmd *exec.Cmd, headless bool) {
@@ -57,6 +61,14 @@ func NewBrowserSessionManager(root string) *BrowserSessionManager {
 
 // 登录 Cookie 的落盘文件（放在账号的 profile 目录内，随账号删除一起清理）。
 const profileCookieFile = ".quotapanel-cookies.json"
+
+// profileCookieExtendFile 记录由会话级 Cookie 续成持久 Cookie 的条目，
+// 用于每次查询成功后继续续期（Chrome 单个 Cookie 的有效期上限约 400 天）。
+const profileCookieExtendFile = ".quotapanel-cookies-extended.json"
+
+// cookieLifetime 是会话级 Cookie 落盘后的有效期。只要用户没有主动退出登录，
+// 每次查询成功都会重新续到这个期限，登录态不会因为应用重启或浏览器关闭而丢失。
+const cookieLifetime = 400 * 24 * time.Hour
 
 // killProfileBrowsers 结束仍占用该 profile 的浏览器进程。
 // 部分站点登录窗口关闭后进程可能残留，导致后续无头会话因 profile 被锁而启动失败。
@@ -88,30 +100,64 @@ func loadProfileCookies(profile string) []map[string]any {
 	return cookies
 }
 
+// cookieIdentity 用名称、域与路径唯一标识一个 Cookie。
+func cookieIdentity(cookie map[string]any) string {
+	name, _ := cookie["name"].(string)
+	domain, _ := cookie["domain"].(string)
+	path, _ := cookie["path"].(string)
+	return name + "\x00" + domain + "\x00" + path
+}
+
+// loadExtendedCookies 读取由应用从会话级续成持久 Cookie 的条目集合。
+func loadExtendedCookies(profile string) map[string]struct{} {
+	data, err := os.ReadFile(filepath.Join(profile, profileCookieExtendFile))
+	if err != nil {
+		return nil
+	}
+	var keys []string
+	if json.Unmarshal(data, &keys) != nil || len(keys) == 0 {
+		return nil
+	}
+	set := make(map[string]struct{}, len(keys))
+	for _, key := range keys {
+		set[key] = struct{}{}
+	}
+	return set
+}
+
 // saveProfileCookies 保存当前会话 Cookie。
-// 小米等站点的登录 Cookie 是会话级的，浏览器进程退出即失效；这里统一续期为 7 天后再落盘。
+// 小米等站点的登录 Cookie 是会话级的，浏览器进程退出即失效；这里把会话级 Cookie
+// 续成长期有效再落盘并记录条目，后续每次查询成功后继续续期，只要没有退出登录就保持登录态。
 func saveProfileCookies(profile string, conn *websocket.Conn) {
 	raw, err := cdpCall(conn, 950, "Network.getAllCookies", map[string]any{})
 	if err != nil {
 		return
 	}
 	var res struct {
-		Result struct {
-			Cookies []map[string]any `json:"cookies"`
-		} `json:"result"`
+		Cookies []map[string]any `json:"cookies"`
 	}
-	if json.Unmarshal(raw["result"], &res) != nil || len(res.Result.Cookies) == 0 {
+	if json.Unmarshal(raw["result"], &res) != nil || len(res.Cookies) == 0 {
 		return
 	}
-	expiry := float64(time.Now().Add(7 * 24 * time.Hour).Unix())
-	for _, cookie := range res.Result.Cookies {
-		if v, ok := cookie["expires"].(float64); !ok || v <= 0 {
-			cookie["expires"] = expiry
-			delete(cookie, "session")
+	extended := loadExtendedCookies(profile)
+	expiry := float64(time.Now().Add(cookieLifetime).Unix())
+	keys := make([]string, 0, len(res.Cookies))
+	for _, cookie := range res.Cookies {
+		expires, ok := cookie["expires"].(float64)
+		session := !ok || expires <= 0
+		key := cookieIdentity(cookie)
+		if _, ours := extended[key]; !session && !ours {
+			continue
 		}
+		cookie["expires"] = expiry
+		delete(cookie, "session")
+		keys = append(keys, key)
 	}
-	if data, err := json.Marshal(res.Result.Cookies); err == nil {
+	if data, err := json.Marshal(res.Cookies); err == nil {
 		_ = os.WriteFile(filepath.Join(profile, profileCookieFile), data, 0o600)
+	}
+	if data, err := json.Marshal(keys); err == nil {
+		_ = os.WriteFile(filepath.Join(profile, profileCookieExtendFile), data, 0o600)
 	}
 }
 
@@ -128,10 +174,33 @@ func (m *BrowserSessionManager) profile(id uint) string {
 	return filepath.Join(m.root, strconv.FormatUint(uint64(id), 10))
 }
 
-// HasSession 报告该账号是否已有可复用的登录会话（已保存过 Cookie）。
-// 未登录的浏览器类账号无需（也无法）查询额度，自动全量查询会据此跳过。
+// HasSession 报告该账号是否已有可复用的登录会话（存在未过期的 Cookie 且未被站点判定失效）。
+// 未登录或登录已失效的浏览器类账号无需（也无法）查询额度，自动全量查询会据此跳过。
 func (m *BrowserSessionManager) HasSession(id uint) bool {
-	return len(loadProfileCookies(m.profile(id))) > 0
+	acc := m.account(id)
+	acc.mu.Lock()
+	authFailed := !acc.authFailedAt.IsZero()
+	acc.mu.Unlock()
+	if authFailed {
+		return false
+	}
+	now := time.Now().Unix()
+	for _, cookie := range loadProfileCookies(m.profile(id)) {
+		expires, ok := cookie["expires"].(float64)
+		if !ok || expires <= 0 || int64(expires) > now {
+			return true
+		}
+	}
+	return false
+}
+
+// Invalidate 标记该账号的登录已被站点判定失效：自动查询会跳过它，
+// 避免每个轮询周期都重新拉起浏览器去撞已失效的会话，直到重新登录或手动查询成功。
+func (m *BrowserSessionManager) Invalidate(id uint) {
+	acc := m.account(id)
+	acc.mu.Lock()
+	acc.authFailedAt = time.Now()
+	acc.mu.Unlock()
 }
 
 func browserExecutable() (string, error) {
@@ -156,6 +225,8 @@ func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
 	acc := m.account(id)
 	acc.mu.Lock()
 	defer acc.mu.Unlock()
+	// 重新打开登录窗口即视为重新登录，清除此前的失效标记。
+	acc.authFailedAt = time.Time{}
 	path, err := browserExecutable()
 	if err != nil {
 		return err
@@ -194,6 +265,7 @@ func (m *BrowserSessionManager) Complete(id uint) {
 		}
 	}
 	acc.loginPending = false
+	acc.authFailedAt = time.Time{}
 	acc.mu.Unlock()
 }
 
@@ -262,6 +334,15 @@ func (m *BrowserSessionManager) Close() {
 		m.stopBrowser(acc, m.profile(id))
 		acc.mu.Unlock()
 	}
+}
+
+// stopHeadless 关闭本次查询使用的无头浏览器，保留用户手动打开的登录窗口。
+func (m *BrowserSessionManager) stopHeadless(acc *browserAccount, profile string) {
+	if !acc.headless {
+		return
+	}
+	acc.headless = false
+	m.stopBrowser(acc, profile)
 }
 
 func (m *BrowserSessionManager) stopBrowser(acc *browserAccount, profile string) {
@@ -343,7 +424,10 @@ func (m *BrowserSessionManager) target(profile string) (*cdpTarget, error) {
 	return nil, errors.New("登录窗口尚未准备好")
 }
 
-func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile, pageURL string) (*cdpTarget, error) {
+// ensureTarget 返回该账号可用的调试目标；没有存活会话时先启动一个无头浏览器。
+// 新实例先停在 about:blank，等调用方回注登录 Cookie 后再导航到目标页，
+// 否则页面会在登录态就绪前完成加载。
+func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile string) (*cdpTarget, error) {
 	if t, err := m.target(profile); err == nil {
 		return t, nil
 	}
@@ -357,7 +441,7 @@ func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile, pageU
 	// 结束占用 profile 的残留进程并清理锁，否则无头会话会因 profile 被锁而启动失败
 	killProfileBrowsers(profile)
 	cleanProfileLocks(profile)
-	cmd := exec.Command(path, "--headless=new", "--disable-gpu", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", pageURL)
+	cmd := exec.Command(path, "--headless=new", "--disable-gpu", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "about:blank")
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -401,10 +485,15 @@ func (m *BrowserSessionManager) Run(id uint, pageURL, script string) (string, er
 	}
 	profile := m.profile(id)
 
+	// 查询结束即释放无头浏览器：常驻实例会整夜占用内存与 CPU，而 Cookie 与
+	// 浏览器资料已落盘，下次查询前重新拉起即可；用户手动打开的登录窗口不在此关闭。
+	defer m.stopHeadless(acc, profile)
+
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		value, err := m.runOnce(acc, profile, pageURL, script, id)
 		if err == nil {
+			acc.authFailedAt = time.Time{}
 			return value, nil
 		}
 		lastErr = err
@@ -427,7 +516,7 @@ func isTransientCDPError(err error) bool {
 }
 
 func (m *BrowserSessionManager) runOnce(acc *browserAccount, profile, pageURL, script string, id uint) (string, error) {
-	target, err := m.ensureTarget(acc, profile, pageURL)
+	target, err := m.ensureTarget(acc, profile)
 	if err != nil {
 		return "", err
 	}

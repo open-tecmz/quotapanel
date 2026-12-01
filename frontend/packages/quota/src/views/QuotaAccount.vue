@@ -129,6 +129,7 @@ import QuotaAccountModal from './QuotaAccount/QuotaAccountModal.vue'
 import SharePreviewModal from './QuotaAccount/SharePreviewModal.vue'
 import { quotaCache } from '../cache/quota'
 import { renderCardScreenshot, renderShareImage } from '../utils/cardScreenshot'
+import { hasSnapshotData } from '../utils/format'
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -287,21 +288,26 @@ async function doQueryAccount(id: number) {
     const snap = await main.Call('quota.queryAccount', { id })
     snapshots.value = { ...snapshots.value, [id]: snap }
   } catch (e: unknown) {
+    const error = e instanceof Error ? e.message : String(e)
+    const old = snapshots.value[id]
     snapshots.value = {
       ...snapshots.value,
-      [id]: {
-        accountId: id,
-        provider: '',
-        accountName: '',
-        plan: '',
-        status: '',
-        windows: [],
-        balances: [],
-        stats: [],
-        summary: '',
-        updatedAt: '',
-        error: e instanceof Error ? e.message : String(e),
-      },
+      [id]:
+        old && hasSnapshotData(old)
+          ? { ...old, error, stale: true }
+          : {
+              accountId: id,
+              provider: '',
+              accountName: '',
+              plan: '',
+              status: '',
+              windows: [],
+              balances: [],
+              stats: [],
+              summary: '',
+              updatedAt: new Date().toISOString(),
+              error,
+            },
     }
   } finally {
     const next = new Set(queryingIds.value)

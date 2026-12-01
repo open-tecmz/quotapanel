@@ -40,7 +40,10 @@
           </div>
         </div>
       </div>
-      <a-tag :color="tagColor" class="!mr-0 shrink-0">{{ tagLabel }}</a-tag>
+      <div class="flex items-center gap-1 shrink-0">
+        <a-tag v-if="isStale" color="default" class="!mr-0">{{ t('quota.account.statusStale') }}</a-tag>
+        <a-tag :color="tagColor" class="!mr-0">{{ tagLabel }}</a-tag>
+      </div>
     </div>
 
     <!-- 中间行：备注 / Key（紧凑单行） -->
@@ -55,14 +58,8 @@
 
     <!-- 额度详情（默认仅展示 3 条进度条，其余在详情弹窗中查看） -->
     <div class="card-details px-3 pb-2">
-      <div
-        v-if="snapshot && snapshot.error"
-        class="text-[11px] text-red-500 bg-red-50 rounded-lg px-2.5 py-1.5 break-all"
-      >
-        {{ snapshot.error }}
-      </div>
-      <template v-else-if="snapshot">
-        <div v-if="visibleWindows.length" class="window-grid">
+      <template v-if="snapshot">
+        <div v-if="hasData && visibleWindows.length" class="window-grid">
           <template v-for="w in visibleWindows" :key="w.key">
             <span class="window-label" :title="w.label">{{ w.label }}</span>
             <a-progress
@@ -89,7 +86,7 @@
             {{ t('quota.account.moreWindows', { count: hiddenWindowCount }) }}
           </div>
         </div>
-        <div v-else-if="previewStats.length" class="space-y-0.5">
+        <div v-else-if="hasData && previewStats.length" class="space-y-0.5">
           <div
             v-for="s in previewStats"
             :key="s.label"
@@ -103,8 +100,14 @@
             {{ t('quota.account.moreWindows', { count: hiddenStatCount }) }}
           </div>
         </div>
-        <div v-else class="text-[11px] text-gray-300 py-1 text-center">
+        <div v-else-if="!snapshot.error" class="text-[11px] text-gray-300 py-1 text-center">
           {{ t('quota.account.detailEmpty') }}
+        </div>
+        <div
+          v-if="snapshot.error"
+          class="mt-1 text-[11px] text-red-500 bg-red-50 rounded-lg px-2.5 py-1.5 break-all"
+        >
+          {{ snapshot.error }}
         </div>
       </template>
       <div v-else class="text-[11px] text-gray-300 py-1 text-center">
@@ -187,10 +190,11 @@ import {
 } from 'lucide-vue-next'
 import type { QuotaAccount, QuotaSnapshot } from '../../api/main'
 import {
-  aggregateStatus,
   firstLine,
   formatDateTime,
   hasResetTime,
+  hasSnapshotData,
+  resolveSnapshotStatus,
   statusColor,
   statusTagColor,
   statusTextKey,
@@ -243,13 +247,21 @@ function onDragEnd() {
   emit('dragEnd')
 }
 
-const updateTimeText = computed(() =>
-  props.snapshot?.updatedAt
-    ? t('quota.account.updatedAt', { time: formatDateTime(props.snapshot.updatedAt) })
+const updateTimeText = computed(() => {
+  const snapshot = props.snapshot
+  if (snapshot?.error && !snapshot.stale) {
+    return t('quota.account.queryFailedAt', { time: formatDateTime(snapshot.updatedAt) })
+  }
+  return snapshot?.updatedAt
+    ? t('quota.account.updatedAt', { time: formatDateTime(snapshot.updatedAt) })
     : t('quota.account.accountUpdatedAt', { time: formatDateTime(props.account.updatedAt) })
-)
+})
 
-const updateTimeValue = computed(() => formatDateTime(props.snapshot?.updatedAt || props.account.updatedAt))
+const updateTimeValue = computed(() => {
+  const snapshot = props.snapshot
+  if (snapshot?.error && !snapshot.stale) return formatDateTime(snapshot.updatedAt)
+  return formatDateTime(snapshot?.updatedAt || props.account.updatedAt)
+})
 
 // 卡片只展示备注首行，完整备注在详情弹窗中查看。
 const noteFirstLine = computed(() => firstLine(props.account.note))
@@ -278,10 +290,9 @@ const hiddenStatCount = computed(() => {
   return Math.max(0, total - MAX_WINDOWS)
 })
 
-const currentStatus = computed(() => {
-  if (props.snapshot?.error) return 'exceeded'
-  return aggregateStatus(props.snapshot?.status, props.snapshot?.windows)
-})
+const currentStatus = computed(() => resolveSnapshotStatus(props.snapshot))
+const isStale = computed(() => Boolean(props.snapshot?.stale))
+const hasData = computed(() => hasSnapshotData(props.snapshot))
 
 const tagColor = computed(() => statusTagColor(currentStatus.value))
 
