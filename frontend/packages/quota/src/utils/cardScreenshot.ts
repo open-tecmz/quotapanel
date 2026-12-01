@@ -210,13 +210,7 @@ function failureLabel(locale: Locale): string {
 
 // A compact pill keeps the short label from looking like an empty full-width
 // placeholder bar inside the share image.
-function drawFailureNotice(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  centerY: number,
-  locale: Locale,
-  size: number
-) {
+function drawFailureNotice(ctx: CanvasRenderingContext2D, x: number, centerY: number, locale: Locale, size: number) {
   const label = failureLabel(locale)
   ctx.font = font(size, 600)
   const paddingX = 10

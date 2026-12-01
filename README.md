@@ -1,12 +1,12 @@
 # QuotaPanel
 
 <p align="center">
-  <img src="./assets/readme/hero-zh.svg" width="100%" alt="QuotaPanel：17 家 AI 订阅与 API 的剩余额度，收进一张桌面面板">
+  <img src="./assets/readme/hero-en.svg" width="100%" alt="QuotaPanel: 17 AI subscription and API quotas in one desktop panel">
 </p>
 
 <p align="center">
-  <a href="README.en-US.md">English</a> ·
-  <a href="https://open.tecmz.com/quotapanel">下载</a> ·
+  <a href="README.zh-CN.md">中文</a> ·
+  <a href="https://open.tecmz.com/quotapanel">Download</a> ·
   <a href="https://github.com/open-tecmz/quotapanel">GitHub</a> ·
   <a href="https://gitee.com/open-tecmz/quotapanel">Gitee</a>
 </p>
@@ -18,145 +18,145 @@
   <a href="https://gitee.com/open-tecmz/quotapanel"><img src="https://gitee.com/open-tecmz/quotapanel/badge/star.svg" alt="Gitee stars"/></a>
 </p>
 
-同时订几家 AI 服务之后，额度就散在各家控制台里：Claude 的 5 小时窗口、Codex 的每周额度、Cursor 的账单周期、DeepSeek 和 OpenRouter 的余额，各查各的。QuotaPanel 把这些查询收进一个桌面应用，一个账号一张卡片，写清楚用了多少、还剩多少、什么时候重置。
+Once you pay for more than one AI service, the quota information spreads out: Claude's 5-hour window, Codex's weekly cap, Cursor's billing cycle, DeepSeek and OpenRouter balances, each behind a different dashboard. QuotaPanel pulls those queries into one desktop app, one card per account, showing what you have used, what is left and when it resets.
 
-账号信息、API Key 和浏览器登录态都只保存在本机，查询由客户端直接发往各家接口，不经过任何中转。
+Account details, API keys and browser sessions stay on your machine. The app queries each provider's endpoint directly; nothing is relayed through a server.
 
-## 界面
-
-<p align="center">
-  <img src="./assets/readme/shot-home.png" width="100%" alt="QuotaPanel 主界面：每个账号一张卡片，显示额度进度条、余额与重置时间">
-</p>
-
-<p align="center"><sub>主界面：每张卡片对应一个账号，进度条颜色随状态变化</sub></p>
+## Screenshots
 
 <p align="center">
-  <img src="./assets/readme/shot-card.png" width="100%" alt="单张额度卡片：5 小时、每周、月度三个额度窗口及重置时间">
+  <img src="./assets/readme/shot-home.png" width="100%" alt="QuotaPanel main screen: one card per account with quota bars, balances and reset times">
 </p>
 
-<p align="center"><sub>卡片本身：额度窗口、已用 / 总额、下次重置时间</sub></p>
+<p align="center"><sub>Main screen: one card per account, the bar color follows the status</sub></p>
 
 <p align="center">
-  <img src="./assets/readme/shot-detail.png" width="49%" alt="账号详情弹窗，列出全部额度窗口、余额与统计">
-  <img src="./assets/readme/shot-home-dark.png" width="49%" alt="深色主题下的主界面">
+  <img src="./assets/readme/shot-card.png" width="100%" alt="A single quota card with 5-hour, weekly and monthly windows">
 </p>
 
-<p align="center"><sub>左：详情弹窗 · 右：深色主题</sub></p>
+<p align="center"><sub>The card itself: quota windows, used / total, next reset</sub></p>
 
 <p align="center">
-  <img src="./assets/readme/shot-add.png" width="49%" alt="添加账号弹窗，按服务选择接入方式">
-  <img src="./assets/readme/shot-settings.png" width="49%" alt="设置页：语言、主题、关闭行为与更新">
+  <img src="./assets/readme/shot-detail.png" width="49%" alt="Account detail modal listing every quota window, balance and usage stat">
+  <img src="./assets/readme/shot-home-dark.png" width="49%" alt="Main screen in the dark theme">
 </p>
 
-<p align="center"><sub>左：添加账号 · 右：设置</sub></p>
+<p align="center"><sub>Left: detail modal · Right: dark theme</sub></p>
 
-## 支持的服务
+<p align="center">
+  <img src="./assets/readme/shot-add.png" width="49%" alt="Add account modal with a provider list">
+  <img src="./assets/readme/shot-settings.png" width="49%" alt="Settings: language, theme, close behavior and updates">
+</p>
 
-28 个来源，接入方式分两类：需要网页登录的走独立浏览器窗口，其余用 API Key。
+<p align="center"><sub>Left: adding an account · Right: settings</sub></p>
 
-| 服务 | 接入 | 显示内容 |
-|------|------|----------|
-| Claude 订阅 | 网页登录 | 5 小时与每周额度窗口、重置时间 |
-| ChatGPT / Codex | 网页登录 | Codex 订阅的使用窗口 |
-| Cursor | 网页登录 | 当前账单周期的用量 |
-| 小米 MiMo Token Plan | 网页登录 | 套餐积分、有效期与 Token 统计 |
-| GitHub Copilot | API Key | Premium、对话与补全额度（需可访问 Copilot 用量接口的 GitHub 令牌） |
-| Z.ai Coding Plan | API Key | GLM Coding Plan 滚动与每周用量 |
-| Kimi Coding Plan | API Key | 订阅用量 |
-| MiniMax Token Plan | API Key | 滚动与每周剩余额度 |
-| Devin / Windsurf | API Key | 每日、每周额度与超额余额 |
-| Grok CLI | API Key | 订阅周期额度 |
-| OpenCode | API Key | Go 套餐的 5 小时 / 每周 / 月度用量 |
-| OpenDesign | Control Key | Design / Coding Plan 窗口与钱包余额（工作区 ID 可省略；推理 API Key 查不到额度） |
-| Command Goat | API Key | 账号、套餐与窗口用量 |
-| DeepSeek API | API Key | 开放平台余额 |
-| Kimi API | API Key | 开放平台余额 |
-| OpenRouter | API Key | 当前 Key 的消费与限额 |
-| OpenAI API | Admin Key | 组织近 30 天的 API 费用 |
-| Antigravity | 本机登录文件（可留空） | Gemini 与 Claude 的 5 小时、每周额度 |
-| 阿里云 Coding Plan | API Key | 5 小时、每周与月度配额 |
-| Chutes | API Key | 4 小时与月度额度 |
-| Qwen Cloud Token Plan | 控制台 Cookie | 5 小时、每周与月度配额 |
-| Factory Droid | API Key（兼容 Cookie / Bearer） | 5 小时、每周与月度额度 |
-| IBM Bob | API Key | 月度 Bobcoins 预算（按 team 汇总） |
-| Cline Pass | API Key | 5 小时、每周与月度额度 |
-| Synthetic | API Key | 每周额度（含 5 小时与搜索小时回退） |
-| DevPass | API Key | 周期额度与每周高级额度 |
-| Codebuff | API Token | 积分余额与每周速率 |
-| Warp | API Key | 月度请求额度与赠送额度 |
+## Supported services
 
-这些接口都是各家站内或内部用量接口，没有稳定性承诺，平台改版或登录策略调整时可能失效。接入方式与响应映射记录在 [`docs/quota-research.md`](docs/quota-research.md)，改版时只需更新对应的 provider。
+28 sources; subscriptions that need a web login open a dedicated browser window, everything else uses an API key.
 
-## 开始使用
+| Service | Access | What it shows |
+|---------|--------|---------------|
+| Claude | Browser login | 5-hour and weekly quota windows, reset times |
+| ChatGPT / Codex | Browser login | Codex subscription usage window |
+| Cursor | Browser login | Usage for the current billing cycle |
+| Xiaomi MiMo Token Plan | Browser login | Plan credits, validity and token stats |
+| GitHub Copilot | API key | Premium, chat and completion quotas (needs a GitHub token that can reach Copilot's usage endpoint) |
+| Z.ai Coding Plan | API key | GLM Coding Plan rolling and weekly usage |
+| Kimi Coding Plan | API key | Subscription usage |
+| MiniMax Token Plan | API key | Rolling and weekly remaining quota |
+| Devin / Windsurf | API key | Daily and weekly quotas plus overage balance |
+| Grok CLI | API key | Subscription period quota |
+| OpenCode | API key | Go plan 5-hour / weekly / monthly usage |
+| OpenDesign | Control key | Design / Coding Plan windows and wallet balance (workspace ID optional; inference API keys cannot read quota) |
+| Command Goat | API key | Account, plan and window usage |
+| DeepSeek API | API key | Open platform balance |
+| Kimi API | API key | Open platform balance |
+| OpenRouter | API key | Consumption and limits for the current key |
+| OpenAI API | Admin key | Organization API cost over the last 30 days |
+| Antigravity | Local sign-in files (key optional) | Gemini and Claude 5-hour and weekly quota |
+| Alibaba Cloud Coding Plan | API key | 5-hour, weekly and monthly quota |
+| Chutes | API key | 4-hour and monthly quota |
+| Qwen Cloud Token Plan | Console cookie | 5-hour, weekly and monthly quota |
+| Factory Droid | API key (also accepts Cookie / Bearer) | 5-hour, weekly and monthly limits |
+| IBM Bob | API key | Monthly Bobcoins budget, summed per team |
+| Cline Pass | API key | 5-hour, weekly and monthly limits |
+| Synthetic | API key | Weekly quota (with 5-hour and search-hour fallbacks) |
+| DevPass | API key | Cycle quota and premium weekly quota |
+| Codebuff | API token | Credit balance and weekly rate limit |
+| Warp | API key | Monthly request quota plus bonus credits |
 
-从 [open.tecmz.com/quotapanel](https://open.tecmz.com/quotapanel) 下载 macOS、Windows 或 Linux 安装包，装好直接打开。
+All of these are on-site or internal usage endpoints without a stability guarantee: a redesign or a login policy change can break a query. The integration approach and response mappings live in [`docs/quota-research.md`](docs/quota-research.md); usually only the matching provider needs updating.
 
-点右上角「添加」选择服务。需要网页登录的（Claude、ChatGPT / Codex、Cursor、MiMo）会弹出独立浏览器窗口，登录一次即可，登录态存在本机，删账号时一并清掉。用 Key 的把 Key 粘进去，需要工作区或组织的再补上；敏感值默认脱敏，可一键复制。
+## Getting started
 
-添加后的账号每 5 分钟自动查询一次，也可以点「刷新」手动查单个或全部账号。日常操作：
+Download the macOS, Windows or Linux installer from [open.tecmz.com/quotapanel](https://open.tecmz.com/quotapanel) and open it.
 
-- 按住卡片左上角的手柄拖动可以排序，松手即保存，主界面和菜单栏迷你面板同步生效
-- 点卡片打开详情，看全部额度窗口、余额与统计
-- 「更多 → 分享」生成单卡或全部卡片的长图，方便贴到群里
-- macOS 菜单栏 / Windows、Linux 托盘常驻；关窗时可以选择每次询问、直接退出或隐藏到后台
+Use 「添加」 (Add) in the top right and pick a service. Browser-login subscriptions (Claude, ChatGPT / Codex, Cursor, MiMo) open a dedicated window: sign in once, the session stays on this machine and is removed with the account. For API keys, paste the key and add a workspace or organization where the provider needs one; sensitive values are masked by default and can be copied.
 
-### 本地开发
+Accounts then refresh every 5 minutes on their own, or on demand with 刷新 (Refresh) for one account or all of them. Day to day:
 
-需要 Go 1.25+、[Wails v2](https://wails.io/docs/gettingstarted/installation)、Node.js 20 与 pnpm：
+- Drag the handle in the card's top-left corner to reorder; the order is saved on drop and applies to the menu bar mini panel too
+- Click a card for every quota window, balance and usage stat
+- 「更多 → 分享」 (More → Share) exports a long image of one card or all of them
+- It lives in the macOS menu bar / Windows and Linux tray; on close you can be asked, quit, or hide to background
+
+### Local development
+
+You need Go 1.25+, [Wails v2](https://wails.io/docs/gettingstarted/installation), Node.js 20 and pnpm:
 
 ```bash
-# 安装 Wails CLI 与 pnpm
+# Install the Wails CLI and pnpm
 go install github.com/wailsapp/wails/v2/cmd/wails@latest
 npm install -g pnpm
 
-# 安装依赖、启动开发模式（前端热重载）
+# Install dependencies, then run in development mode (frontend hot reload)
 make install
 make dev
 
-# 构建生产版本（产物在 build/bin/）
+# Build the production app (output in build/bin/)
 make build
 
-# 构建并安装到 /Applications（macOS）
+# Build and install to /Applications (macOS)
 make build-install
 ```
 
-Linux 构建还要装 Wails 的系统依赖（`libgtk-3-dev`、`libwebkit2gtk-4.0-dev` 等），见 Wails 文档。改了 Go 暴露给前端的方法后，执行 `wails generate module` 重新生成 JS 绑定。
+Building on Linux also needs the Wails system dependencies (`libgtk-3-dev`, `libwebkit2gtk-4.0-dev` and friends); see the Wails docs. After changing a Go method exposed to the frontend, run `wails generate module` to regenerate the JS bindings.
 
-## 数据目录
+## Data directory
 
-首次启动会创建 `~/.quotapanel/`，放着配置文件、SQLite 数据库和各账号的浏览器会话。要换位置就设置环境变量 `QUOTAPANEL_DATA_ROOT`，设置页会显示当前实际路径。
+The first launch creates `~/.quotapanel/` for the config file, a SQLite database and each account's browser session. Set `QUOTAPANEL_DATA_ROOT` to keep it elsewhere; the settings page shows the path in use.
 
-## 项目结构
+## Project structure
 
 ```
 quotapanel/
-├── main.go              # Wails 应用配置与入口
-├── app*.go              # 暴露给前端的方法
+├── main.go              # Wails app config and entry point
+├── app*.go              # Methods exposed to the frontend
 ├── backend/
-│   ├── base/            # 基础库：数据库、配置、日志、窗口、平台差异
-│   └── quota/           # 额度 provider 与查询服务
+│   ├── base/            # Database, config, logging, window and platform specifics
+│   └── quota/           # Quota providers and the query service
 ├── frontend/packages/
-│   ├── ui/              # 主界面（Vue3 + Ant Design Vue + TailwindCSS）
-│   └── quota/           # 额度业务模块
-├── docs/                # 额度来源调研、自动更新说明
-└── Makefile             # 开发、构建与发布命令
+│   ├── ui/              # Main UI (Vue3 + Ant Design Vue + TailwindCSS)
+│   └── quota/           # Quota business module
+├── docs/                # Quota source research, auto-update notes
+└── Makefile             # Dev, build and release commands
 ```
 
-## 参与贡献
+## Contributing
 
-- 发现 Bug 或有建议，提 [Issue](https://github.com/open-tecmz/quotapanel/issues)
-- 新增额度来源：在 `backend/quota/provider_*.go` 里实现 `Provider` 接口并 `Register`，接入方式可参考 [`docs/quota-research.md`](docs/quota-research.md)
-- 文档、翻译、界面改进都欢迎 PR；觉得有用可以点个 Star
+- Found a bug or have an idea? Open an [issue](https://github.com/open-tecmz/quotapanel/issues)
+- Adding a quota source: implement the `Provider` interface in `backend/quota/provider_*.go` and call `Register`; see [`docs/quota-research.md`](docs/quota-research.md) for the access patterns
+- Docs, translations and UI improvements are welcome as PRs; a star helps too
 
-交流群（添加好友请备注 "QuotaPanel"）：
+Chat groups (mention "QuotaPanel" when adding us):
 
 <p align="center">
-  <img src="https://open.tecmz.com/code_dynamic/wx" width="30%" alt="微信交流群二维码">
-  <img src="https://open.tecmz.com/code_dynamic/qq" width="30%" alt="QQ 交流群二维码">
+  <img src="https://open.tecmz.com/code_dynamic/wx" width="30%" alt="WeChat group QR code">
+  <img src="https://open.tecmz.com/code_dynamic/qq" width="30%" alt="QQ group QR code">
 </p>
 
-<p align="center"><sub>左：微信交流群 · 右：QQ 交流群</sub></p>
+<p align="center"><sub>Left: WeChat · Right: QQ</sub></p>
 
-## 许可证
+## License
 
-[Apache-2.0](LICENSE)，可自由使用、修改和商用。
+[Apache-2.0](LICENSE). Free to use, modify and ship commercially.

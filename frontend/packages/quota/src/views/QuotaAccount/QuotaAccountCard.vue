@@ -103,10 +103,7 @@
         <div v-else-if="!snapshot.error" class="text-[11px] text-gray-300 py-1 text-center">
           {{ t('quota.account.detailEmpty') }}
         </div>
-        <div
-          v-if="snapshot.error"
-          class="mt-1 text-[11px] text-red-500 bg-red-50 rounded-lg px-2.5 py-1.5 break-all"
-        >
+        <div v-if="snapshot.error" class="mt-1 text-[11px] text-red-500 bg-red-50 rounded-lg px-2.5 py-1.5 break-all">
           {{ snapshot.error }}
         </div>
       </template>
