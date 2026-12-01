@@ -1,6 +1,11 @@
 ## [unreleased]
 
+- 新增：OpenRouter 额度卡片新增「可用余额」，用账户额度减去累计用量，直接显示剩余信用额度
+- 新增：Z.ai Coding Plan 支持信用额度（CREDIT_LIMIT）窗口，明细显示「已用 / 总额度」，未返回百分比时按比例自动计算
+- 优化：DeepSeek、OpenRouter、Z.ai 的供应商说明与额度字段标签改为英文
 - 新增：额度来源新增 11 个——Antigravity、阿里云 Coding Plan、Qwen Cloud、Cline Pass、Synthetic、Factory Droid、Warp、IBM Bob、DevPass、Codebuff 与 Chutes，都能在额度页直接添加
+- 优化：同一供应商下重复添加相同 Key 的账号会被拦下并提示已存在，不再出现两份相同账号一起刷新
+- 优化：查询遇到供应商限流（HTTP 429 / 503）会按服务端给出的等待时间自动重试一次；定时刷新在账号之间拉开间隔，降低集中请求触发限流的概率
 - 新增：Antigravity 可直接读取本机已登录的 Antigravity / agy 信息，添加时不填 Key 也能查；Qwen Cloud 用控制台 Cookie，其余新来源按提示填各自的 Key
 - 修复：额度查询失败（如密钥失效、网络超时）不再把上次数据冲成红色「已超限」，改为保留上次额度并标注「数据过期」，同时继续显示失败原因
 - 修复：网页登录的登录状态之前没有真正保存下来，应用重启或浏览器退出后就得重新登录；现在会保存并在每次查询后续期，只要没有退出登录就一直有效

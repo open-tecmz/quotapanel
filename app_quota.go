@@ -112,7 +112,8 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
-		snap, err := a.quotaSvc.CompleteLogin(p.ID)
+		// 与全量查询共用同一把锁，避免登录完成后立刻查询时和定时轮询叠在一起。
+		snap, err := a.completeLoginNow(p.ID)
 		if err != nil {
 			return nil, err
 		}

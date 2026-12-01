@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"quotapanel/backend/base/platform"
 	"quotapanel/backend/quota"
@@ -72,7 +73,7 @@ func (a *App) refreshQuotas() {
 	}
 	defer a.quotaQueryMu.Unlock()
 
-	_, _ = a.queryAllAndPublish()
+	_, _ = a.queryAllAndPublish(quotaPollStagger)
 }
 
 // queryAllNow 串行执行一次全量查询并发布结果（供用户手动刷新使用）。
@@ -82,13 +83,14 @@ func (a *App) queryAllNow() ([]*quota.Snapshot, error) {
 	}
 	a.quotaQueryMu.Lock()
 	defer a.quotaQueryMu.Unlock()
-	return a.queryAllAndPublish()
+	return a.queryAllAndPublish(0)
 }
 
 // queryAllAndPublish 查询全部账号、合并缓存并推送给前端与迷你面板。
+// stagger 为相邻账号之间的等待，仅定时轮询使用；手动刷新传 0 以便尽快返回。
 // 调用方负责持有 quotaQueryMu。
-func (a *App) queryAllAndPublish() ([]*quota.Snapshot, error) {
-	snaps, err := a.quotaSvc.QueryAll()
+func (a *App) queryAllAndPublish(stagger time.Duration) ([]*quota.Snapshot, error) {
+	snaps, err := a.quotaSvc.QueryAll(stagger)
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +110,17 @@ func (a *App) queryAccountNow(id uint) (*quota.Snapshot, error) {
 	a.quotaQueryMu.Lock()
 	defer a.quotaQueryMu.Unlock()
 	return a.queryAccountWithStale(id)
+}
+
+// completeLoginNow 串行完成浏览器登录并查询一次额度。
+// Service.CompleteLogin 内部只调 QueryAccount，不经过 app 层加锁函数，不会重入。
+func (a *App) completeLoginNow(id uint) (*quota.Snapshot, error) {
+	if a.quotaSvc == nil {
+		return nil, fmt.Errorf("额度服务不可用")
+	}
+	a.quotaQueryMu.Lock()
+	defer a.quotaQueryMu.Unlock()
+	return a.quotaSvc.CompleteLogin(id)
 }
 
 // queryAccountWithStale 查询单个账号；失败且已有上次成功数据时，

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
@@ -190,11 +191,110 @@ func TestQueryAllSkipsNonAutoQueryAccounts(t *testing.T) {
 	s.SetBrowserRunner(sessionBrowser{hasSession: true})
 	s.SetDemoAccounts([]uint{demo.ID})
 
-	snaps, err := s.QueryAll()
+	snaps, err := s.QueryAll(0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(snaps) != 1 || snaps[0].AccountID != ready.ID {
 		t.Fatalf("全量查询应只包含已登录账号 %d，实际 %+v", ready.ID, snaps)
+	}
+}
+
+// TestAddAccountRejectsDuplicateKey 验证同一供应商下相同 Key 只能添加一次，不同供应商互不影响。
+func TestAddAccountRejectsDuplicateKey(t *testing.T) {
+	setupQuotaDB(t)
+	s := NewService()
+
+	if _, err := s.AddAccount("deepseek", "甲", "sk-dup", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddAccount("deepseek", "乙", "sk-dup", ""); err == nil {
+		t.Fatal("同一供应商下重复 Key 应被拒绝")
+	}
+	if _, err := s.AddAccount("openai-api", "丙", "sk-dup", ""); err != nil {
+		t.Fatalf("不同供应商使用相同 Key 不应被拦: %v", err)
+	}
+
+	accounts, err := s.ListAccounts()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(accounts) != 2 {
+		t.Fatalf("应只留下 2 个账号，实际 %d", len(accounts))
+	}
+}
+
+// TestUpdateAccountRejectsDuplicateKey 验证改 Key 时同样查重，并允许保留自身 Key。
+func TestUpdateAccountRejectsDuplicateKey(t *testing.T) {
+	setupQuotaDB(t)
+	s := NewService()
+
+	a, err := s.AddAccount("deepseek", "甲", "sk-a", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.AddAccount("deepseek", "乙", "sk-b", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.UpdateAccount(b.ID, "", "sk-a", "冲突"); err == nil {
+		t.Fatal("改成同供应商已有 Key 应被拒绝")
+	}
+	if _, err := s.UpdateAccount(a.ID, "", "sk-a", "保留"); err != nil {
+		t.Fatalf("保留自身 Key 不应被拦: %v", err)
+	}
+}
+
+// stubProvider 是只记录调用次数的假供应商，供错峰测试使用。
+type stubProvider struct {
+	id    string
+	calls int
+}
+
+func (p *stubProvider) Info() ProviderInfo {
+	return ProviderInfo{ID: p.id, Name: p.id, Mode: ModeAPI}
+}
+
+func (p *stubProvider) Query(*QueryContext) (*Snapshot, error) {
+	p.calls++
+	return &Snapshot{}, nil
+}
+
+// TestQueryAllStaggersQueries 验证全量查询在账号之间等待 stagger，stagger 为 0 时不等待。
+func TestQueryAllStaggersQueries(t *testing.T) {
+	setupQuotaDB(t)
+	p := &stubProvider{id: "stagger-test"}
+	Register(p)
+	t.Cleanup(func() { delete(registry, p.id) })
+
+	s := NewService()
+	for _, key := range []string{"k1", "k2"} {
+		if _, err := s.AddAccount(p.id, key, key, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	start := time.Now()
+	if _, err := s.QueryAll(200 * time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed < 200*time.Millisecond {
+		t.Fatalf("两个账号之间应至少等待一次 stagger，实际耗时 %v", elapsed)
+	}
+	if p.calls != 2 {
+		t.Fatalf("应查询 2 次，实际 %d", p.calls)
+	}
+
+	p.calls = 0
+	start = time.Now()
+	if _, err := s.QueryAll(0); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 100*time.Millisecond {
+		t.Fatalf("stagger 为 0 时不应等待，实际耗时 %v", elapsed)
+	}
+	if p.calls != 2 {
+		t.Fatalf("应再次查询 2 次，实际 %d", p.calls)
 	}
 }

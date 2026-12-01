@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"quotapanel/backend/base/db"
 
@@ -115,6 +116,13 @@ func (s *Service) AddAccount(provider, name, key, note string) (*AccountView, er
 	if key == "" && p.Info().Mode != ModeBrowser && !p.Info().KeyOptional {
 		return nil, errors.New("Key 不能为空")
 	}
+	dup, err := s.duplicateKey(provider, key, 0)
+	if err != nil {
+		return nil, err
+	}
+	if dup {
+		return nil, fmt.Errorf("「%s」下已存在相同 Key 的账号", p.Info().Name)
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = p.Info().Name
@@ -125,6 +133,35 @@ func (s *Service) AddAccount(provider, name, key, note string) (*AccountView, er
 	}
 	v := toView(acc)
 	return &v, nil
+}
+
+// duplicateKey 判断同一供应商下是否已有相同 Key 的账号，excludeID 用于更新时跳过自身。
+// 空 Key（网页登录 / 免 Key 供应商）不参与查重。
+func (s *Service) duplicateKey(provider, key string, excludeID uint) (bool, error) {
+	if key == "" {
+		return false, nil
+	}
+	g := db.DB()
+	if g == nil {
+		return false, nil
+	}
+	q := g.Model(&Account{}).Where("provider = ? AND key = ?", provider, key)
+	if excludeID != 0 {
+		q = q.Where("id <> ?", excludeID)
+	}
+	var count int64
+	if err := q.Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// providerName 返回供应商的展示名，未注册时回退到 ID。
+func (s *Service) providerName(id string) string {
+	if p, ok := GetProvider(id); ok {
+		return p.Info().Name
+	}
+	return id
 }
 
 // nextSortOrder 返回新账号应使用的展示次序（排在现有账号之后）。
@@ -166,8 +203,15 @@ func (s *Service) UpdateAccount(id uint, name, key, note string) (*AccountView, 
 	if strings.TrimSpace(name) != "" {
 		acc.Name = strings.TrimSpace(name)
 	}
-	if strings.TrimSpace(key) != "" {
-		acc.Key = strings.TrimSpace(key)
+	if next := strings.TrimSpace(key); next != "" && next != acc.Key {
+		dup, err := s.duplicateKey(acc.Provider, next, acc.ID)
+		if err != nil {
+			return nil, err
+		}
+		if dup {
+			return nil, fmt.Errorf("「%s」下已存在相同 Key 的账号", s.providerName(acc.Provider))
+		}
+		acc.Key = next
 	}
 	acc.Note = strings.TrimSpace(note)
 	if err := g.Save(&acc).Error; err != nil {
@@ -231,7 +275,8 @@ func (s *Service) QueryAccount(id uint) (*Snapshot, error) {
 }
 
 // QueryAll 查询全部账号的额度快照；单个账号失败时以 Error 形式返回，不影响其他账号。
-func (s *Service) QueryAll() ([]*Snapshot, error) {
+// stagger 为相邻账号之间的等待时间，供定时轮询错峰；<=0 表示不等待。
+func (s *Service) QueryAll(stagger time.Duration) ([]*Snapshot, error) {
 	g := db.DB()
 	if g == nil {
 		return []*Snapshot{}, nil
@@ -241,10 +286,15 @@ func (s *Service) QueryAll() ([]*Snapshot, error) {
 		return nil, err
 	}
 	out := make([]*Snapshot, 0, len(accounts))
+	first := true
 	for i := range accounts {
 		if !s.canAutoQuery(&accounts[i]) {
 			continue
 		}
+		if !first && stagger > 0 {
+			time.Sleep(stagger)
+		}
+		first = false
 		snap, err := s.query(&accounts[i])
 		if err != nil {
 			snap = &Snapshot{
