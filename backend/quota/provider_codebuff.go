@@ -15,10 +15,10 @@ func (codebuffProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "codebuff",
 		Name:        "Codebuff",
-		Description: T("查询 Codebuff 的积分余额与每周速率", "Queries Codebuff credit balance and weekly rate"),
+		Description: T("provider.codebuff.description"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Token",
-		KeyHint:     T("请输入 Codebuff API Token", "Enter Codebuff API Token"),
+		KeyHint:     T("provider.codebuff.keyHint"),
 		DocsURL:     "https://www.codebuff.com",
 	}
 }
@@ -55,7 +55,7 @@ func (codebuffProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
+		return nil, fmt.Errorf("%s", T("error.missing-account-information"))
 	}
 	base = strings.TrimRight(base, "/")
 	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}
@@ -63,7 +63,7 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 	var usage codebuffUsageResponse
 	if err := httpPostJSON(base+"/api/v1/usage", headers, map[string]string{"fingerprintId": "quotapanel"}, &usage); err != nil {
 		if strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "HTTP 403") {
-			return nil, fmt.Errorf("%s", T("Codebuff API Token 无效或已过期", "Codebuff API token is invalid or expired"))
+			return nil, fmt.Errorf("%s", T("error.codebuff.api-token-invalid-expired"))
 		}
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 		used = point(float64(*quota) - float64(*remaining))
 	}
 	if quota == nil || used == nil || *quota <= 0 {
-		return nil, fmt.Errorf("%s", T("Codebuff 未返回积分额度", "Codebuff returned no credit quota"))
+		return nil, fmt.Errorf("%s", T("error.codebuff.returned-no-credit-quota"))
 	}
 
 	snap := &Snapshot{
@@ -93,14 +93,14 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 	percent := percentFromUsed(float64(*used), float64(*quota))
 	snap.Windows = append(snap.Windows, Window{
 		Key:     "credits",
-		Label:   T("积分", "Credits"),
+		Label:   T("quota.window.credits"),
 		Percent: percent,
 		Status:  normalizeStatus("", percent),
 		Detail:  fmt.Sprintf("%.0f / %.0f", float64(*used), float64(*quota)),
 		ResetAt: formatFlexTime(string(usage.NextQuotaReset)),
 	})
 	if remaining != nil {
-		snap.Balances = append(snap.Balances, Stat{Label: T("剩余积分", "Credits remaining"), Value: fmt.Sprintf("%.0f", float64(*remaining))})
+		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.credits-remaining"), Value: fmt.Sprintf("%.0f", float64(*remaining))})
 	}
 
 	// 纯 API Key 通常拿不到周额度，失败时静默忽略，只影响是否多一个窗口。
@@ -115,7 +115,7 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 			weeklyPercent := percentFromUsed(float64(*weeklyUsed), float64(*weeklyLimit))
 			snap.Windows = append(snap.Windows, Window{
 				Key:     "weekly",
-				Label:   T("每周", "Weekly"),
+				Label:   T("quota.window.weekly"),
 				Percent: weeklyPercent,
 				Status:  normalizeStatus("", weeklyPercent),
 				Detail:  fmt.Sprintf("%.0f / %.0f", float64(*weeklyUsed), float64(*weeklyLimit)),

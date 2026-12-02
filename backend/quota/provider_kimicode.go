@@ -12,7 +12,7 @@ func init() { Register(kimiCodeProvider{}) }
 type kimiCodeProvider struct{}
 
 func (kimiCodeProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "kimi-code", Name: "Kimi Coding Plan", Description: T("查询 Kimi Coding Plan 订阅用量，与开放平台 API 余额分开", "Queries Kimi Coding Plan subscription usage, separate from the open platform API balance"), Mode: ModeAPI, KeyLabel: "Coding Plan Key", KeyHint: T("请输入 Kimi Coding Plan Key", "Enter Kimi Coding Plan Key"), DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "kimi-code", Name: "Kimi Coding Plan", Description: T("provider.kimi-code.description"), Mode: ModeAPI, KeyLabel: "Coding Plan Key", KeyHint: T("provider.kimi-code.keyHint"), DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type kimiCodeUsage struct {
@@ -55,7 +55,7 @@ func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	}
 	used, _ := strconv.ParseFloat(resp.Usage.Used, 64)
 	limit, _ := strconv.ParseFloat(resp.Usage.Limit, 64)
-	add("weekly", T("每周", "Weekly"), used, limit, resp.Usage.ResetTime)
+	add("weekly", T("quota.window.weekly"), used, limit, resp.Usage.ResetTime)
 	for i, w := range resp.Limits {
 		limit, _ := strconv.ParseFloat(w.Detail.Limit, 64)
 		remaining, _ := strconv.ParseFloat(w.Detail.Remaining, 64)
@@ -63,7 +63,7 @@ func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		add(fmt.Sprintf("window-%d", i), label, max(0, limit-remaining), limit, w.Detail.ResetTime)
 	}
 	if len(snap.Windows) == 0 {
-		return nil, fmt.Errorf("%s", T("Kimi 未返回 Coding Plan 用量", "Kimi returned no Coding Plan usage"))
+		return nil, fmt.Errorf("%s", T("error.kimicode.kimi-returned-no-coding-plan-usage"))
 	}
 	return snap, nil
 }
@@ -77,13 +77,13 @@ func kimiWindowLabel(duration int, unit string) string {
 		minutes *= 60
 	case "TIME_UNIT_MINUTE":
 	default:
-		return T("滚动窗口", "Rolling window")
+		return T("quota.window.rolling")
 	}
 	if minutes > 0 && minutes%60 == 0 {
-		return Tf("%d 小时", "%dh", minutes/60)
+		return Tf("quota.field.hours", minutes/60)
 	}
 	if minutes > 0 {
-		return Tf("%d 分钟", "%dm", minutes)
+		return Tf("quota.field.minutes", minutes)
 	}
-	return T("滚动窗口", "Rolling window")
+	return T("quota.window.rolling")
 }

@@ -16,14 +16,14 @@ import (
 // decodePNGBase64 校验并解码前端 Canvas 导出的 PNG。
 func decodePNGBase64(value string) ([]byte, error) {
 	if len(value) > 14<<20 {
-		return nil, fmt.Errorf("%s", quota.T("截图过大", "Image is too large"))
+		return nil, fmt.Errorf("%s", quota.T("error.app.quota.image-too-large"))
 	}
 	data, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
-		return nil, fmt.Errorf(quota.T("截图数据无效: %w", "Invalid image data: %w"), err)
+		return nil, fmt.Errorf(quota.T("error.app.quota.invalid-image-data"), err)
 	}
 	if len(data) < 8 || string(data[:8]) != "\x89PNG\r\n\x1a\n" {
-		return nil, fmt.Errorf("%s", quota.T("仅支持 PNG 截图", "Only PNG images are supported"))
+		return nil, fmt.Errorf("%s", quota.T("error.app.quota.only-png-images-supported"))
 	}
 	return data, nil
 }
@@ -135,7 +135,7 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 			return nil, err
 		}
 		filename := fmt.Sprintf("quota-card-%d.png", p.AccountID)
-		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: quota.T("保存卡片截图", "Save card image"), DefaultFilename: filename, Filters: []runtime.FileFilter{{DisplayName: quota.T("PNG 图片", "PNG image"), Pattern: "*.png"}}})
+		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: quota.T("app.quota.save-card-image"), DefaultFilename: filename, Filters: []runtime.FileFilter{{DisplayName: quota.T("app.quota.png-image"), Pattern: "*.png"}}})
 		if err != nil {
 			return nil, err
 		}
@@ -159,7 +159,7 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		}
 		title := strings.TrimSpace(p.Title)
 		if title == "" {
-			title = quota.T("保存图片", "Save image")
+			title = quota.T("app.quota.save-image")
 		}
 		filename := filepath.Base(strings.TrimSpace(p.DefaultName))
 		if filename == "" || filename == "." || filename == string(filepath.Separator) {
@@ -168,7 +168,7 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		if !strings.HasSuffix(strings.ToLower(filename), ".png") {
 			filename += ".png"
 		}
-		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: title, DefaultFilename: filename, Filters: []runtime.FileFilter{{DisplayName: quota.T("PNG 图片", "PNG image"), Pattern: "*.png"}}})
+		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{Title: title, DefaultFilename: filename, Filters: []runtime.FileFilter{{DisplayName: quota.T("app.quota.png-image"), Pattern: "*.png"}}})
 		if err != nil {
 			return nil, err
 		}
@@ -178,6 +178,6 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		return true, os.WriteFile(path, data, 0644)
 
 	default:
-		return nil, fmt.Errorf(quota.T("未知方法: %s", "Unknown method: %s"), name)
+		return nil, fmt.Errorf(quota.T("error.unknown-method"), name)
 	}
 }

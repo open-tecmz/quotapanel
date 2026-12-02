@@ -91,7 +91,7 @@ func (a *App) refreshQuotasAfterLocaleChange() {
 // queryAllNow 串行执行一次全量查询并发布结果（供用户手动刷新使用）。
 func (a *App) queryAllNow() ([]*quota.Snapshot, error) {
 	if a.quotaSvc == nil {
-		return nil, fmt.Errorf("%s", quota.T("额度服务不可用", "Quota service is unavailable"))
+		return nil, fmt.Errorf("%s", quota.T("error.app.minipanel.quota-service-unavailable"))
 	}
 	a.quotaQueryMu.Lock()
 	defer a.quotaQueryMu.Unlock()
@@ -117,7 +117,7 @@ func (a *App) queryAllAndPublish(stagger time.Duration) ([]*quota.Snapshot, erro
 // queryAccountNow 串行执行一次单账号查询并发布结果。
 func (a *App) queryAccountNow(id uint) (*quota.Snapshot, error) {
 	if a.quotaSvc == nil {
-		return nil, fmt.Errorf("%s", quota.T("额度服务不可用", "Quota service is unavailable"))
+		return nil, fmt.Errorf("%s", quota.T("error.app.minipanel.quota-service-unavailable"))
 	}
 	a.quotaQueryMu.Lock()
 	defer a.quotaQueryMu.Unlock()
@@ -128,7 +128,7 @@ func (a *App) queryAccountNow(id uint) (*quota.Snapshot, error) {
 // Service.CompleteLogin 内部只调 QueryAccount，不经过 app 层加锁函数，不会重入。
 func (a *App) completeLoginNow(id uint) (*quota.Snapshot, error) {
 	if a.quotaSvc == nil {
-		return nil, fmt.Errorf("%s", quota.T("额度服务不可用", "Quota service is unavailable"))
+		return nil, fmt.Errorf("%s", quota.T("error.app.minipanel.quota-service-unavailable"))
 	}
 	a.quotaQueryMu.Lock()
 	defer a.quotaQueryMu.Unlock()

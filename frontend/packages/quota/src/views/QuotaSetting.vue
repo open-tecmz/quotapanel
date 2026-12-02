@@ -128,6 +128,7 @@ import { BrowserOpenURL } from '@quotapanel/ui/wailsjs/runtime/runtime'
 import FeedbackModal from '@quotapanel/ui/src/components/FeedbackModal.vue'
 import PageHeader from '@quotapanel/ui/src/components/PageHeader.vue'
 import { useAppStore } from '@quotapanel/ui/src/stores/app'
+import type { LocaleCode } from '@quotapanel/ui/src/locales'
 import { testActionSet, testActionUnset } from '@quotapanel/ui/src/utils/test'
 import {
   bindUpdateEvents,
@@ -167,7 +168,7 @@ async function loadSettings() {
   }
 }
 
-async function doLocale(locale: 'zh' | 'en' | 'ru') {
+async function doLocale(locale: LocaleCode) {
   await appStore.setLocale(locale)
 }
 
@@ -176,7 +177,7 @@ async function doTheme(dark: boolean) {
 }
 
 function onLocaleChange(event: RadioChangeEvent) {
-  doLocale(event.target.value as 'zh' | 'en' | 'ru')
+  doLocale(event.target.value as LocaleCode)
 }
 
 function onThemeChange(event: RadioChangeEvent) {
@@ -271,7 +272,9 @@ onMounted(async () => {
       sidebar: read('.app-sidebar', 'backgroundColor'),
     }
   })
-  testActionSet('QuotaSetting.setLocale', (params: unknown) => doLocale((params as { locale: 'zh' | 'en' | 'ru' }).locale))
+  testActionSet('QuotaSetting.setLocale', (params: unknown) =>
+    doLocale((params as { locale: LocaleCode }).locale)
+  )
   testActionSet('QuotaSetting.setTheme', (params: unknown) => doTheme((params as { dark: boolean }).dark))
   testActionSet('QuotaSetting.setCloseAction', (params: unknown) =>
     doCloseAction((params as { action: string }).action)

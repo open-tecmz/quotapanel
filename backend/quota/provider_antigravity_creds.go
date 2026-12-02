@@ -27,9 +27,9 @@ const (
 
 var (
 	// errAntigravityNoCredentials 表示本机没有任何可用的 Antigravity 登录文件。
-	errAntigravityNoCredentials = localizedError{Zh: "未找到本机 Antigravity 登录信息", En: "No local Antigravity sign-in information was found"}
+	errAntigravityNoCredentials = localizedError{Key: "error.antigravity.no-credentials"}
 	// errAntigravityInvalidCredential 表示用户粘贴的内容无法解析。
-	errAntigravityInvalidCredential = localizedError{Zh: "粘贴的 Antigravity 登录凭据无法解析", En: "The pasted Antigravity credentials could not be parsed"}
+	errAntigravityInvalidCredential = localizedError{Key: "error.antigravity.invalid-credentials"}
 	// errAntigravityTokenRejected 表示 OAuth 刷新端点明确拒绝 refresh token。
 	errAntigravityTokenRejected = errors.New("antigravity refresh token rejected")
 	// errAntigravityTokenUnavailable 表示刷新端点暂时不可用。

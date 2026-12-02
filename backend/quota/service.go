@@ -111,17 +111,17 @@ func (s *Service) AddAccount(provider, name, key, note string) (*AccountView, er
 	key = strings.TrimSpace(key)
 	p, ok := GetProvider(provider)
 	if !ok {
-		return nil, fmt.Errorf(T("未知的供应商: %s", "Unknown provider: %s"), provider)
+		return nil, fmt.Errorf(T("error.service.unknown-provider"), provider)
 	}
 	if key == "" && p.Info().Mode != ModeBrowser && !p.Info().KeyOptional {
-		return nil, fmt.Errorf("%s", T("Key 不能为空", "Key cannot be empty"))
+		return nil, fmt.Errorf("%s", T("error.service.key-cannot-be-empty"))
 	}
 	dup, err := s.duplicateKey(provider, key, 0)
 	if err != nil {
 		return nil, err
 	}
 	if dup {
-		return nil, fmt.Errorf(T("「%s」下已存在相同 Key 的账号", "An account with the same key already exists under \"%s\""), p.Info().Name)
+		return nil, fmt.Errorf(T("error.service.account-with-same-key-already-exists"), p.Info().Name)
 	}
 	// 默认名称不落库：留空由 toView 按当前语言回填供应商名称，
 	// 避免用英文创建后切回中文仍显示英文默认名。
@@ -180,7 +180,7 @@ func (s *Service) nextSortOrder() int {
 func (s *Service) ReorderAccounts(ids []uint) error {
 	g := db.DB()
 	if g == nil {
-		return fmt.Errorf("%s", T("数据库不可用", "Database is unavailable"))
+		return fmt.Errorf("%s", T("error.service.database-unavailable"))
 	}
 	return g.Transaction(func(tx *gorm.DB) error {
 		for i, id := range ids {
@@ -197,7 +197,7 @@ func (s *Service) UpdateAccount(id uint, name, key, note string) (*AccountView, 
 	g := db.DB()
 	var acc Account
 	if err := g.First(&acc, id).Error; err != nil {
-		return nil, fmt.Errorf(T("账号不存在: %d", "Account not found: %d"), id)
+		return nil, fmt.Errorf(T("error.service.account-not-found"), id)
 	}
 	if strings.TrimSpace(name) != "" {
 		acc.Name = strings.TrimSpace(name)
@@ -208,7 +208,7 @@ func (s *Service) UpdateAccount(id uint, name, key, note string) (*AccountView, 
 			return nil, err
 		}
 		if dup {
-			return nil, fmt.Errorf(T("「%s」下已存在相同 Key 的账号", "An account with the same key already exists under \"%s\""), s.providerName(acc.Provider))
+			return nil, fmt.Errorf(T("error.service.account-with-same-key-already-exists"), s.providerName(acc.Provider))
 		}
 		acc.Key = next
 	}
@@ -240,25 +240,25 @@ func (s *Service) Close() {
 func (s *Service) BeginLogin(id uint) error {
 	var acc Account
 	if err := db.DB().First(&acc, id).Error; err != nil {
-		return fmt.Errorf(T("账号不存在: %d", "Account not found: %d"), id)
+		return fmt.Errorf(T("error.service.account-not-found"), id)
 	}
 	p, ok := GetProvider(acc.Provider)
 	if !ok || p.Info().Mode != ModeBrowser {
-		return fmt.Errorf("%s", T("该供应商不使用浏览器登录", "This provider does not use browser sign-in"))
+		return fmt.Errorf("%s", T("error.service.provider-does-not-use-browser-sign"))
 	}
 	if s.browser == nil {
-		return fmt.Errorf("%s", T("浏览器登录不可用", "Browser sign-in is unavailable"))
+		return fmt.Errorf("%s", T("error.service.browser-sign-unavailable"))
 	}
 	login, ok := p.(interface{ LoginURL() string })
 	if !ok {
-		return fmt.Errorf("%s", T("该供应商未配置登录页面", "This provider has no login page configured"))
+		return fmt.Errorf("%s", T("error.service.provider-has-no-login-page-configured"))
 	}
 	return s.browser.Open(id, login.LoginURL())
 }
 
 func (s *Service) CompleteLogin(id uint) (*Snapshot, error) {
 	if s.browser == nil {
-		return nil, fmt.Errorf("%s", T("浏览器登录不可用", "Browser sign-in is unavailable"))
+		return nil, fmt.Errorf("%s", T("error.service.browser-sign-unavailable"))
 	}
 	s.browser.Complete(id)
 	return s.QueryAccount(id)
@@ -268,7 +268,7 @@ func (s *Service) CompleteLogin(id uint) (*Snapshot, error) {
 func (s *Service) QueryAccount(id uint) (*Snapshot, error) {
 	var acc Account
 	if err := db.DB().First(&acc, id).Error; err != nil {
-		return nil, fmt.Errorf(T("账号不存在: %d", "Account not found: %d"), id)
+		return nil, fmt.Errorf(T("error.service.account-not-found"), id)
 	}
 	return s.query(&acc)
 }
@@ -311,10 +311,10 @@ func (s *Service) QueryAll(stagger time.Duration) ([]*Snapshot, error) {
 func (s *Service) query(acc *Account) (*Snapshot, error) {
 	p, ok := GetProvider(acc.Provider)
 	if !ok {
-		return nil, fmt.Errorf(T("未知的供应商: %s", "Unknown provider: %s"), acc.Provider)
+		return nil, fmt.Errorf(T("error.service.unknown-provider"), acc.Provider)
 	}
 	if p.Info().Mode == ModeBrowser && s.browser == nil {
-		return nil, fmt.Errorf(T("「%s」需要通过浏览器界面查询，当前环境不支持", "\"%s\" must be queried through the browser UI, which this environment does not support"), p.Info().Name)
+		return nil, fmt.Errorf(T("error.service.must-be-queried-through-browser-ui"), p.Info().Name)
 	}
 	snap, err := p.Query(&QueryContext{Account: acc, Browser: s.browser, Context: context.Background()})
 	if err != nil {

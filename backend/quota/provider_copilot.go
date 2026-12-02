@@ -10,7 +10,7 @@ func init() { Register(copilotProvider{}) }
 type copilotProvider struct{}
 
 func (copilotProvider) Info() ProviderInfo {
-	return ProviderInfo{ID: "copilot", Name: "GitHub Copilot", Description: T("查询 GitHub Copilot 的 Premium、聊天与补全额度；需要可访问 Copilot 内部用量接口的 GitHub 登录令牌", "Queries GitHub Copilot Premium, chat, and completion quotas; requires a GitHub token with access to Copilot's internal usage API"), Mode: ModeAPI, KeyLabel: T("GitHub 登录令牌", "GitHub token"), KeyHint: "ghu_...", DocsURL: "https://github.com/deviffyy/OpenQuota"}
+	return ProviderInfo{ID: "copilot", Name: "GitHub Copilot", Description: T("provider.copilot.description"), Mode: ModeAPI, KeyLabel: T("provider.copilot.keyLabel"), KeyHint: "ghu_...", DocsURL: "https://github.com/deviffyy/OpenQuota"}
 }
 
 type copilotQuota struct {
@@ -30,7 +30,7 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		return nil, err
 	}
 	snap := &Snapshot{Provider: "copilot", Plan: resp.Plan, Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	for _, item := range []struct{ key, label string }{{"premium_interactions", T("Premium 请求", "Premium requests")}, {"premium_requests", T("Premium 请求", "Premium requests")}, {"chat", T("聊天", "Chat")}, {"completions", T("补全", "Completions")}} {
+	for _, item := range []struct{ key, label string }{{"premium_interactions", T("quota.field.premium-requests")}, {"premium_requests", T("quota.field.premium-requests")}, {"chat", T("quota.field.chat")}, {"completions", T("quota.field.completions")}} {
 		v, ok := resp.Snapshots[item.key]
 		if !ok {
 			continue
@@ -39,7 +39,7 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 			continue
 		}
 		if v.Unlimited || v.Entitlement < 0 || v.Remaining < 0 {
-			snap.Stats = append(snap.Stats, Stat{Label: item.label, Value: T("不限量", "Unlimited")})
+			snap.Stats = append(snap.Stats, Stat{Label: item.label, Value: T("quota.field.unlimited")})
 			continue
 		}
 		if v.Entitlement == 0 {
@@ -60,7 +60,7 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		snap.Windows = append(snap.Windows, Window{Key: item.key, Label: item.label, Percent: percent, Status: status, Detail: fmt.Sprintf("%.0f / %.0f", used, v.Entitlement), ResetAt: formatISODisplay(resp.ResetDate)})
 	}
 	if len(snap.Windows) == 0 && len(snap.Stats) == 0 {
-		return nil, fmt.Errorf("%s", T("Copilot 未返回可识别的用量", "Copilot returned no recognizable usage"))
+		return nil, fmt.Errorf("%s", T("error.copilot.returned-no-recognizable-usage"))
 	}
 	return snap, nil
 }

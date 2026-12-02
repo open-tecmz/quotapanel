@@ -26,10 +26,10 @@ func (opendesignProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "opendesign",
 		Name:        "OpenDesign",
-		Description: T("查询 OpenDesign Cloud 的 Design / Coding Plan 5 小时与每周窗口、钱包余额；需要 Control Key（工作区 ID 可省略），推理 API Key 无法查询额度", "Queries OpenDesign Cloud Design / Coding Plan 5-hour and weekly windows plus wallet balance; requires a Control Key (workspace ID optional), inference API keys cannot query quota"),
+		Description: T("provider.opendesign.description"),
 		Mode:        ModeAPI,
 		KeyLabel:    "Control Key",
-		KeyHint:     T("vela_ctrl_...（需要指定工作区时填 workspaceId|vela_ctrl_...）", "vela_ctrl_... (use workspaceId|vela_ctrl_... when a workspace must be specified)"),
+		KeyHint:     T("provider.opendesign.keyHint"),
 		DocsURL:     "https://open-design.ai/help/billing/",
 	}
 }
@@ -105,7 +105,7 @@ type opendesignCredential struct {
 func parseOpenDesignCredential(raw string) (opendesignCredential, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return opendesignCredential{}, fmt.Errorf("%s", T("Control Key 不能为空", "Control Key cannot be empty"))
+		return opendesignCredential{}, fmt.Errorf("%s", T("error.opendesign.control-key-cannot-be-empty"))
 	}
 	workspace, token := "", raw
 	if i := strings.Index(raw, "|"); i >= 0 {
@@ -116,13 +116,13 @@ func parseOpenDesignCredential(raw string) (opendesignCredential, error) {
 		token = strings.TrimSpace(token[len("bearer "):])
 	}
 	if token == "" {
-		return opendesignCredential{}, fmt.Errorf("%s", T("Control Key 不能为空", "Control Key cannot be empty"))
+		return opendesignCredential{}, fmt.Errorf("%s", T("error.opendesign.control-key-cannot-be-empty"))
 	}
 	if strings.HasPrefix(strings.ToLower(token), "sk-amr") {
-		return opendesignCredential{}, fmt.Errorf("%s", T("OpenDesign 推理 API Key 无法查询额度，请改用 Control Key（vela_ctrl_…）", "OpenDesign inference API keys cannot query quota; use a Control Key instead (vela_ctrl_...)"))
+		return opendesignCredential{}, fmt.Errorf("%s", T("error.opendesign.inference-api-keys-cannot-query"))
 	}
 	if workspace != "" && !validOpenDesignID(workspace) {
-		return opendesignCredential{}, fmt.Errorf("%s", T("工作区 ID 格式不正确", "Invalid workspace ID format"))
+		return opendesignCredential{}, fmt.Errorf("%s", T("error.opendesign.invalid-workspace-id-format"))
 	}
 	return opendesignCredential{workspaceID: workspace, token: token}, nil
 }
@@ -176,14 +176,14 @@ func opendesignDiscoverWorkspace(base, token string) (string, error) {
 		} `json:"items"`
 	}
 	if err := httpGetJSON(base+"/workspaces", opendesignHeaders(token, ""), &list); err != nil {
-		return "", fmt.Errorf(T("未能自动读取工作区：%w；请按「工作区ID|Control Key」填写", "Could not read the workspace automatically: %w; enter it as workspaceId|Control Key"), opendesignError(err))
+		return "", fmt.Errorf(T("error.opendesign.could-not-read-workspace-automatically-enter"), opendesignError(err))
 	}
 	for _, item := range list.Items {
 		if validOpenDesignID(item.WorkspaceID) {
 			return item.WorkspaceID, nil
 		}
 	}
-	return "", fmt.Errorf("%s", T("未找到可用的工作区，请按「工作区ID|Control Key」填写", "No usable workspace was found; enter it as workspaceId|Control Key"))
+	return "", fmt.Errorf("%s", T("error.opendesign.no-usable-workspace-found-enter-as"))
 }
 
 func (opendesignProvider) Query(qc *QueryContext) (*Snapshot, error) {
@@ -193,7 +193,7 @@ func (opendesignProvider) Query(qc *QueryContext) (*Snapshot, error) {
 // queryOpenDesign 把额度接口映射为统一快照；base 便于测试替换接口地址。
 func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
+		return nil, fmt.Errorf("%s", T("error.missing-account-information"))
 	}
 	cred, err := parseOpenDesignCredential(qc.Account.Key)
 	if err != nil {
@@ -212,10 +212,10 @@ func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 	// 响应必须属于请求的工作区，避免把别处的额度显示到当前账号上。
 	if preflight.WorkspaceID != "" && preflight.WorkspaceID != cred.workspaceID {
-		return nil, fmt.Errorf("%s", T("额度响应所属工作区与填写的工作区 ID 不一致", "The quota response workspace does not match the entered workspace ID"))
+		return nil, fmt.Errorf("%s", T("error.opendesign.quota-response-workspace-does-not-match"))
 	}
 	if plan := preflight.CodingPlan; plan != nil && plan.WorkspaceID != "" && plan.WorkspaceID != cred.workspaceID {
-		return nil, fmt.Errorf("%s", T("额度响应所属工作区与填写的工作区 ID 不一致", "The quota response workspace does not match the entered workspace ID"))
+		return nil, fmt.Errorf("%s", T("error.opendesign.quota-response-workspace-does-not-match"))
 	}
 
 	// 钱包余额与换算比例：任一接口失败都退回上一层的值，不把余额当成 0。
@@ -291,10 +291,10 @@ func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 
 	if balance != "" {
-		snap.Balances = append(snap.Balances, Stat{Label: T("钱包余额", "Wallet balance"), Value: opendesignUSD(balance)})
+		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.wallet-balance"), Value: opendesignUSD(balance)})
 	}
 	if preflight.Funding != "" {
-		snap.Stats = append(snap.Stats, Stat{Label: T("扣费来源", "Funding source"), Value: opendesignFundingLabel(preflight.Funding)})
+		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.funding-source"), Value: opendesignFundingLabel(preflight.Funding)})
 	}
 	snap.Summary = opendesignSummary(snap.Windows, plan != nil && plan.Eligible, plan != nil)
 	return snap, nil
@@ -352,17 +352,17 @@ func formatCredits(v string) string {
 func opendesignWindowMeta(seconds int64) (string, string) {
 	switch {
 	case seconds == 5*60*60:
-		return "five-hour", T("5 小时", "5h")
+		return "five-hour", T("quota.window.5h")
 	case seconds == 7*24*60*60:
-		return "weekly", T("每周", "Weekly")
+		return "weekly", T("quota.window.weekly")
 	case seconds > 0 && seconds%(24*60*60) == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("%d 天", "%dd", seconds/(24*60*60))
+		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.days", seconds/(24*60*60))
 	case seconds > 0 && seconds%3600 == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("%d 小时", "%dh", seconds/3600)
+		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.hours", seconds/3600)
 	case seconds > 0 && seconds%60 == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("%d 分钟", "%dm", seconds/60)
+		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.minutes", seconds/60)
 	default:
-		return fmt.Sprintf("window-%ds", seconds), T("额度窗口", "Quota window")
+		return fmt.Sprintf("window-%ds", seconds), T("quota.window.quota-window")
 	}
 }
 
@@ -385,11 +385,11 @@ func opendesignTierLabel(tier string) string {
 func opendesignFundingLabel(funding string) string {
 	switch funding {
 	case "coding_plan":
-		return T("Design / Coding Plan 额度", "Design / Coding Plan quota")
+		return T("quota.window.design-coding-plan")
 	case "wallet":
-		return T("钱包余额", "Wallet balance")
+		return T("quota.field.wallet-balance")
 	case "gateway":
-		return T("网关额度", "Gateway quota")
+		return T("quota.window.gateway")
 	}
 	return funding
 }
@@ -405,9 +405,9 @@ func opendesignUSD(v string) string {
 func opendesignSummary(windows []Window, eligible, hasPlan bool) string {
 	if len(windows) == 0 {
 		if hasPlan && !eligible {
-			return T("当前工作区没有生效的 Design / Coding Plan，仅可使用钱包余额", "This workspace has no active Design / Coding Plan; only the wallet balance can be used")
+			return T("error.opendesign.no-active-plan")
 		}
-		return T("未返回额度窗口，请确认账号套餐与工作区", "No quota windows were returned; check the account plan and workspace")
+		return T("error.opendesign.no-quota-windows")
 	}
 	worst := 0.0
 	for _, w := range windows {
@@ -417,11 +417,11 @@ func opendesignSummary(windows []Window, eligible, hasPlan bool) string {
 	}
 	switch {
 	case worst >= 100:
-		return T("额度窗口已用尽，等待重置或改用钱包余额", "Quota windows are exhausted; wait for a reset or use the wallet balance")
+		return T("quota.summary.quota-windows-exhausted")
 	case worst >= 80:
-		return Tf("额度已用 %.0f%%，余量偏低", "%.0f%% of the quota is used; running low", worst)
+		return Tf("quota.summary.quota-low", worst)
 	default:
-		return Tf("额度充足，最高已用 %.0f%%", "Quota is sufficient; at most %.0f%% used", worst)
+		return Tf("quota.summary.quota-sufficient-at-most", worst)
 	}
 }
 
@@ -432,9 +432,9 @@ func opendesignError(err error) error {
 	msg := err.Error()
 	switch {
 	case strings.Contains(msg, "HTTP 401"), strings.Contains(msg, "HTTP 403"):
-		return fmt.Errorf("%s", T("Control Key 无效或无权访问该工作区，请检查工作区 ID 与 Control Key", "Control Key is invalid or has no access to this workspace; check the workspace ID and Control Key"))
+		return fmt.Errorf("%s", T("error.opendesign.control-key-invalid-has-no-access"))
 	case strings.Contains(msg, "HTTP 404"):
-		return fmt.Errorf("%s", T("工作区不存在或该账号没有生效的 Design / Coding Plan", "The workspace does not exist or the account has no active Design / Coding Plan"))
+		return fmt.Errorf("%s", T("error.opendesign.workspace-does-not-exist-account-has"))
 	}
 	return err
 }

@@ -12,7 +12,7 @@ const chutesAPIBase = "https://api.chutes.ai"
 type chutesAuthError struct{}
 
 func (chutesAuthError) Error() string {
-	return T("Chutes API Key 无效或已过期", "Chutes API key is invalid or expired")
+	return T("error.chutes.key-invalid-expired")
 }
 
 var errChutesAuth = chutesAuthError{}
@@ -25,10 +25,10 @@ func (chutesProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "chutes",
 		Name:        "Chutes",
-		Description: T("查询 Chutes 的 4 小时与月度额度", "Queries Chutes 4-hour and monthly quotas"),
+		Description: T("provider.chutes.description"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
-		KeyHint:     T("请输入 Chutes API Key", "Enter Chutes API Key"),
+		KeyHint:     T("provider.chutes.keyHint"),
 		DocsURL:     "https://chutes.ai",
 	}
 }
@@ -39,7 +39,7 @@ func (chutesProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func queryChutes(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
+		return nil, fmt.Errorf("%s", T("error.missing-account-information"))
 	}
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if base == "" {
@@ -55,7 +55,7 @@ func queryChutes(qc *QueryContext, base string) (*Snapshot, error) {
 		if chutesIsAuthError(err) {
 			return nil, errChutesAuth
 		}
-		return nil, fmt.Errorf(T("Chutes 查询失败: %s", "Chutes query failed: %s"), truncateText(err.Error(), 300))
+		return nil, fmt.Errorf(T("error.chutes.query-failed"), truncateText(err.Error(), 300))
 	}
 
 	plan := chutesPlanName(usage)
@@ -69,7 +69,7 @@ func queryChutes(qc *QueryContext, base string) (*Snapshot, error) {
 		windows = fallback
 	}
 	if len(windows) == 0 {
-		return nil, fmt.Errorf("%s", T("Chutes 未返回额度窗口", "Chutes returned no quota windows"))
+		return nil, fmt.Errorf("%s", T("error.chutes.returned-no-quota-windows"))
 	}
 
 	if plan == "" {
@@ -125,12 +125,12 @@ func chutesUsageWindows(usage, subscription map[string]interface{}) []Window {
 	}
 	windows := make([]Window, 0, 2)
 	if rolling, ok := chutesObject(usage["rolling_window"]); ok {
-		if window, ok := chutesQuotaWindow(rolling, "four-hour", T("4 小时", "4h"), "requests", periodEnd); ok {
+		if window, ok := chutesQuotaWindow(rolling, "four-hour", T("quota.window.4h"), "requests", periodEnd); ok {
 			windows = append(windows, window)
 		}
 	}
 	if monthly, ok := chutesObject(usage["monthly"]); ok {
-		if window, ok := chutesQuotaWindow(monthly, "monthly", T("月度", "Monthly"), "credits", periodEnd); ok {
+		if window, ok := chutesQuotaWindow(monthly, "monthly", T("quota.window.monthly"), "credits", periodEnd); ok {
 			windows = append(windows, window)
 		}
 	}
@@ -145,7 +145,7 @@ func chutesFallbackWindows(base string, headers map[string]string) ([]Window, er
 		if chutesIsAuthError(err) {
 			return nil, errChutesAuth
 		}
-		return nil, fmt.Errorf("%s", T("Chutes 未返回额度窗口", "Chutes returned no quota windows"))
+		return nil, fmt.Errorf("%s", T("error.chutes.returned-no-quota-windows"))
 	}
 	definitions := chutesQuotaList(raw)
 	windows := make([]Window, 0, len(definitions))
@@ -239,17 +239,17 @@ func chutesFallbackWindow(quota map[string]interface{}) (Window, bool) {
 	}
 	label := parsed.label
 	if label == "" {
-		label = T("额度", "Quota")
+		label = T("quota.window.quota")
 	}
 	lower := strings.ToLower(label + " " + parsed.unit)
 	key := ""
 	switch {
 	case strings.Contains(lower, "rolling"), strings.Contains(lower, "4h"), strings.Contains(lower, "4-hour"),
 		strings.Contains(lower, "four hour"), parsed.minutes == 240:
-		key, label = "four-hour", T("4 小时", "4h")
+		key, label = "four-hour", T("quota.window.4h")
 	case strings.Contains(lower, "month"), strings.Contains(lower, "billing"), strings.Contains(lower, "subscription"),
 		parsed.minutes >= 40320:
-		key, label = "monthly", T("月度", "Monthly")
+		key, label = "monthly", T("quota.window.monthly")
 	default:
 		key = "quota-" + chutesSlug(parsed.label)
 	}

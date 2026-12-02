@@ -1,4 +1,5 @@
 import { designTokens } from '@quotapanel/ui/src/theme/tokens'
+import type { LocaleCode } from '@quotapanel/ui/src/locales'
 import type { QuotaAccount, QuotaSnapshot } from '../api/main'
 import {
   firstLine,
@@ -11,7 +12,7 @@ import {
 } from './format'
 import { drawBrandLogo } from './brandLogo'
 
-type Locale = 'zh' | 'en' | 'ru'
+type Locale = LocaleCode
 
 // tr picks a localized string for the active locale (zh is the default).
 function tr(locale: Locale, en: string, zh: string, ru: string): string {
@@ -335,7 +336,7 @@ function drawHeader(
     locale,
     `${accounts.length} subscriptions · Quota updated ${latestUpdate(snapshots)}`,
     `${accounts.length} 个订阅 · 额度更新于 ${latestUpdate(snapshots)}`,
-    `${accounts.length} подписок · квоты обновлены ${latestUpdate(snapshots)}`,
+    `${accounts.length} подписок · квоты обновлены ${latestUpdate(snapshots)}`
   )
   text(ctx, subtitle, 32, 126, width - 64, 11, palette.muted)
 
@@ -499,7 +500,12 @@ function drawFooter(ctx: CanvasRenderingContext2D, width: number, footerTop: num
   text(ctx, website, 64, footerTop + 42, width - 96, 9.5, palette.soft)
   text(
     ctx,
-    tr(locale, 'Free · Open source · Multi-provider quota tracker', '免费 · 开源 · 多平台订阅额度管理', 'Бесплатно · Открытый код · Квоты многих провайдеров'),
+    tr(
+      locale,
+      'Free · Open source · Multi-provider quota tracker',
+      '免费 · 开源 · 多平台订阅额度管理',
+      'Бесплатно · Открытый код · Квоты многих провайдеров'
+    ),
     width - 32,
     footerTop + 34,
     320,
@@ -684,7 +690,15 @@ export function renderCardScreenshot(
         y += 18
       }
     } else if (!snapshot.error) {
-      text(ctx, tr(locale, 'No quota data', '暂无额度信息', 'Нет данных о квотах'), 16, y + 10, cardWidth - 32, 12, palette.soft)
+      text(
+        ctx,
+        tr(locale, 'No quota data', '暂无额度信息', 'Нет данных о квотах'),
+        16,
+        y + 10,
+        cardWidth - 32,
+        12,
+        palette.soft
+      )
     }
     if (snapshot.error) {
       drawFailureNotice(ctx, 16, y + 11, locale, 12)

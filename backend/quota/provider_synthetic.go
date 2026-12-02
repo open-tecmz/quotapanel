@@ -15,10 +15,10 @@ func (syntheticProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "synthetic",
 		Name:        "Synthetic",
-		Description: T("查询 Synthetic 的每周（或 5 小时 + 每周）额度", "Queries Synthetic weekly quota (or 5-hour + weekly)"),
+		Description: T("provider.synthetic.description"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
-		KeyHint:     T("请输入 Synthetic API Key", "Enter Synthetic API Key"),
+		KeyHint:     T("provider.synthetic.keyHint"),
 		DocsURL:     "https://synthetic.new",
 	}
 }
@@ -72,13 +72,13 @@ func (syntheticProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 	if qc == nil || qc.Account == nil {
-		return nil, fmt.Errorf("%s", T("缺少账号信息", "Missing account information"))
+		return nil, fmt.Errorf("%s", T("error.missing-account-information"))
 	}
 	var resp syntheticPayload
 	headers := map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}
 	if err := httpGetJSON(strings.TrimRight(base, "/")+"/v2/quotas", headers, &resp); err != nil {
 		if strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "HTTP 403") {
-			return nil, fmt.Errorf("%s", T("Synthetic Key 无效或已过期", "Synthetic key is invalid or expired"))
+			return nil, fmt.Errorf("%s", T("error.synthetic.key-invalid-expired"))
 		}
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 
 	if quota := firstSyntheticQuota(payloads, func(p *syntheticPayload) *syntheticQuota { return p.PlanWeeklyLimit }); quota != nil {
 		if percent, ok := quota.percent(true); ok {
-			snap.Windows = append(snap.Windows, syntheticWindow("weekly", T("每周", "Weekly"), percent, quota))
+			snap.Windows = append(snap.Windows, syntheticWindow("weekly", T("quota.window.weekly"), percent, quota))
 		}
 	}
 	if len(snap.Windows) == 0 {
@@ -99,9 +99,9 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 			key, label string
 			pick       func(*syntheticPayload) *syntheticQuota
 		}{
-			{"five-hour", T("5 小时", "5h"), func(p *syntheticPayload) *syntheticQuota { return p.RollingFiveHourLimit }},
-			{"weekly", T("每周", "Weekly"), func(p *syntheticPayload) *syntheticQuota { return p.WeeklyTokenLimit }},
-			{"hourly", T("小时", "Hourly"), func(p *syntheticPayload) *syntheticQuota { return p.Search.Hourly }},
+			{"five-hour", T("quota.window.5h"), func(p *syntheticPayload) *syntheticQuota { return p.RollingFiveHourLimit }},
+			{"weekly", T("quota.window.weekly"), func(p *syntheticPayload) *syntheticQuota { return p.WeeklyTokenLimit }},
+			{"hourly", T("quota.window.hourly"), func(p *syntheticPayload) *syntheticQuota { return p.Search.Hourly }},
 		} {
 			if quota := firstSyntheticQuota(payloads, slot.pick); quota != nil {
 				if percent, ok := quota.percent(false); ok {
@@ -134,7 +134,7 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 
 	if len(snap.Windows) == 0 {
-		return nil, fmt.Errorf("%s", T("Synthetic 未返回额度数据", "Synthetic returned no quota data"))
+		return nil, fmt.Errorf("%s", T("error.synthetic.returned-no-quota-data"))
 	}
 	for i := range snap.Windows {
 		if snap.Windows[i].Status == "exceeded" {
@@ -200,30 +200,30 @@ func syntheticWindowMeta(quota *syntheticQuota) (string, string) {
 	if minutes := quota.minutes(); minutes > 0 {
 		switch {
 		case minutes == 5*60:
-			return "five-hour", T("5 小时", "5h")
+			return "five-hour", T("quota.window.5h")
 		case minutes == 7*24*60:
-			return "weekly", T("每周", "Weekly")
+			return "weekly", T("quota.window.weekly")
 		case minutes == 30*24*60:
-			return "monthly", T("月度", "Monthly")
+			return "monthly", T("quota.window.monthly")
 		case minutes < 24*60:
-			return "hourly", Tf("%.0f 小时", "%.0fh", minutes/60)
+			return "hourly", Tf("quota.field.hours-rounded", minutes/60)
 		case minutes < 7*24*60:
-			return "weekly", T("每周", "Weekly")
+			return "weekly", T("quota.window.weekly")
 		default:
-			return "monthly", T("月度", "Monthly")
+			return "monthly", T("quota.window.monthly")
 		}
 	}
 	switch {
 	case strings.Contains(name, "5 hour"), strings.Contains(name, "five"), strings.Contains(name, "滚动"):
-		return "five-hour", T("5 小时", "5h")
+		return "five-hour", T("quota.window.5h")
 	case strings.Contains(name, "week"), strings.Contains(name, "周"):
-		return "weekly", T("每周", "Weekly")
+		return "weekly", T("quota.window.weekly")
 	case strings.Contains(name, "month"), strings.Contains(name, "月"):
-		return "monthly", T("月度", "Monthly")
+		return "monthly", T("quota.window.monthly")
 	case strings.Contains(name, "hour"), strings.Contains(name, "小时"):
-		return "hourly", T("小时", "Hourly")
+		return "hourly", T("quota.window.hourly")
 	}
-	return "quota", T("额度", "Quota")
+	return "quota", T("quota.window.quota")
 }
 
 func (q *syntheticQuota) percent(percentagePoints bool) (float64, bool) {

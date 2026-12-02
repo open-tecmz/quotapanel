@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"quotapanel/backend/base/i18n"
 )
 
 // ── 迷你面板（macOS 菜单栏弹窗）──────────────────────────────────────────────
@@ -87,53 +89,21 @@ type miniTexts struct {
 }
 
 func miniTextsFor(locale string) miniTexts {
-	switch {
-	case strings.HasPrefix(strings.ToLower(locale), "en"):
-		return miniTexts{
-			Refresh:        "Refresh",
-			Open:           "Open",
-			Empty:          "No subscriptions yet",
-			EmptyHint:      "Open the app to add your first account",
-			NotQueried:     "Not queried",
-			UpdatedPrefix:  "Updated ",
-			AutoRefresh:    "Auto-refresh every 5 min",
-			StatusOk:       "OK",
-			StatusWarning:  "Low",
-			StatusExceeded: "Exceeded",
-			StatusUnknown:  "Unknown",
-			Stale:          "Outdated",
-			More:           "%d more",
-		}
-	case strings.HasPrefix(strings.ToLower(locale), "ru"):
-		return miniTexts{
-			Refresh:        "Обновить",
-			Open:           "Открыть окно",
-			Empty:          "Подписок пока нет",
-			EmptyHint:      "Нажмите «Открыть окно», чтобы добавить первую подписку",
-			NotQueried:     "Не проверено",
-			UpdatedPrefix:  "Обновлено ",
-			AutoRefresh:    "Автообновление каждые 5 минут",
-			StatusOk:       "Норма",
-			StatusWarning:  "Почти исчерпано",
-			StatusExceeded: "Превышено",
-			StatusUnknown:  "Неизвестно",
-			More:           "ещё %d",
-		}
-	}
+	text := func(id string) string { return i18n.Text(locale, id) }
 	return miniTexts{
-		Refresh:        "刷新",
-		Open:           "打开界面",
-		Empty:          "还没有添加订阅",
-		EmptyHint:      "点击「打开界面」添加你的第一个订阅账号",
-		NotQueried:     "未查询",
-		UpdatedPrefix:  "更新于 ",
-		AutoRefresh:    "每 5 分钟自动刷新",
-		StatusOk:       "正常",
-		StatusWarning:  "即将用尽",
-		StatusExceeded: "已超限",
-		StatusUnknown:  "未知",
-		Stale:          "数据过期",
-		More:           "还有 %d 项",
+		Refresh:        text("mini.refresh"),
+		Open:           text("mini.open"),
+		Empty:          text("mini.empty"),
+		EmptyHint:      text("mini.emptyHint"),
+		NotQueried:     text("mini.notQueried"),
+		UpdatedPrefix:  text("mini.updatedPrefix"),
+		AutoRefresh:    text("mini.autoRefresh"),
+		StatusOk:       text("mini.statusOk"),
+		StatusWarning:  text("mini.statusWarning"),
+		StatusExceeded: text("mini.statusExceeded"),
+		StatusUnknown:  text("mini.statusUnknown"),
+		Stale:          text("mini.stale"),
+		More:           text("mini.more"),
 	}
 }
 
@@ -275,7 +245,7 @@ func fallbackMiniPanelHTML(err error) string {
 		"body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:12px;" +
 		"background:#ffffff;color:#0f172a;margin:0;padding:16px}" +
 		"@media (prefers-color-scheme:dark){body{background:#111827;color:#f3f4f6}}" +
-		"</style></head><body>" + template.HTMLEscapeString(T("面板渲染失败：", "Failed to render the panel: ")+err.Error()) + "</body></html>"
+		"</style></head><body>" + template.HTMLEscapeString(T("mini.render-failed")+err.Error()) + "</body></html>"
 }
 
 // MiniPanelHeight 估算面板初始高度（px），仅用于弹窗首帧尺寸；页面加载后会自行校正。
@@ -315,10 +285,7 @@ func MiniPanelHeight(accounts []AccountView, snaps map[uint]*Snapshot) int {
 }
 
 func langCode(locale string) string {
-	if strings.HasPrefix(strings.ToLower(locale), "en") {
-		return "en"
-	}
-	return "zh"
+	return i18n.Code(locale)
 }
 
 func latestUpdateText(snaps map[uint]*Snapshot) string {

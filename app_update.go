@@ -127,6 +127,6 @@ func (a *App) updateCall(name string, decode func(interface{}) error) (interface
 		return result, nil
 
 	default:
-		return nil, fmt.Errorf(quota.T("未知方法: %s", "Unknown method: %s"), name)
+		return nil, fmt.Errorf(quota.T("error.unknown-method"), name)
 	}
 }

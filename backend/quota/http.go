@@ -118,7 +118,7 @@ func httpDo(req *http.Request, out interface{}) error {
 		return nil
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf(T("解析响应失败: %w", "Failed to parse the response: %w"), err)
+		return fmt.Errorf(T("error.failed-to-parse-response"), err)
 	}
 	return nil
 }
@@ -211,7 +211,7 @@ func requestForRetry(req *http.Request) (*http.Request, error) {
 		return next, nil
 	}
 	if req.GetBody == nil {
-		return nil, fmt.Errorf("%s", T("请求体不可重放", "The request body cannot be replayed"))
+		return nil, fmt.Errorf("%s", T("error.http.request-body-cannot-be-replayed"))
 	}
 	body, err := req.GetBody()
 	if err != nil {

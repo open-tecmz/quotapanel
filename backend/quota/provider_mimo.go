@@ -18,7 +18,7 @@ func (mimoProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "mimo",
 		Name:        "Xiaomi MiMo Token Plan",
-		Description: T("在独立登录窗口登录小米 MiMo 平台后，读取 Token Plan 套餐用量与账户余额", "Sign in to the Xiaomi MiMo platform in the separate login window, then read Token Plan usage and account balance"),
+		Description: T("provider.mimo.description"),
 		Mode:        ModeBrowser,
 		DocsURL:     "https://mimo.mi.com/docs/zh-CN/tokenplan/Token%20Plan/quick-access",
 	}
@@ -72,7 +72,7 @@ func (mimoProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		}
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "plan",
-			Label:   T("套餐用量", "Plan usage"),
+			Label:   T("quota.window.plan-usage"),
 			Percent: percent,
 			Status:  status,
 			Detail:  humanizeTokens(parseAmount(page.Used)) + " / " + humanizeTokens(parseAmount(page.Limit)),
@@ -82,13 +82,13 @@ func (mimoProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 	if page.TokenTotal != "" {
 		n := parseAmount(strings.TrimSuffix(strings.TrimSpace(page.TokenTotal), " Tokens"))
-		snap.Stats = append(snap.Stats, Stat{Label: T("Token 总消耗", "Total token usage"), Value: humanizeTokens(n) + " Tokens"})
+		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.total-token-usage"), Value: humanizeTokens(n) + " Tokens"})
 	}
 	if page.RequestCount != "" {
-		snap.Stats = append(snap.Stats, Stat{Label: T("请求次数", "Requests"), Value: page.RequestCount, Muted: true})
+		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.request-count"), Value: page.RequestCount, Muted: true})
 	}
 	if len(snap.Windows) == 0 && len(snap.Stats) == 0 {
-		return nil, fmt.Errorf("%s", T("MiMo 未读取到套餐数据，请确认已登录并开通 Token Plan", "MiMo found no plan data; make sure you are signed in and Token Plan is active"))
+		return nil, fmt.Errorf("%s", T("error.mimo.found-no-plan-data-make"))
 	}
 	return snap, nil
 }

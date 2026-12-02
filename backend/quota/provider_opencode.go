@@ -18,7 +18,7 @@ func (opencodeProvider) Info() ProviderInfo {
 	return ProviderInfo{
 		ID:          "opencode",
 		Name:        "OpenCode Go",
-		Description: T("OpenCode 官方 Go 套餐，查看滚动（5小时）/每周/月度用量", "OpenCode official Go plan; shows rolling (5h), weekly, and monthly usage"),
+		Description: T("provider.opencode.description"),
 		Mode:        ModeAPI,
 		KeyLabel:    "API Key",
 		KeyHint:     "sk-...",
@@ -43,7 +43,7 @@ type opencodeUsageResponse struct {
 func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	key := strings.TrimSpace(qc.Account.Key)
 	if key == "" {
-		return nil, fmt.Errorf("%s", T("API Key 不能为空", "API key cannot be empty"))
+		return nil, fmt.Errorf("%s", T("error.api-key-cannot-be-empty"))
 	}
 	var resp opencodeUsageResponse
 	err := httpGetJSON(opencodeUsageURL, map[string]string{
@@ -58,21 +58,21 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	windows := []Window{
 		{
 			Key:     "rolling",
-			Label:   T("滚动（5小时）", "Rolling (5h)"),
+			Label:   T("quota.window.rolling-5h"),
 			Percent: u.Rolling.Percent,
 			Status:  normalizeStatus(u.Rolling.Status, u.Rolling.Percent),
 			ResetAt: formatISODisplay(u.Rolling.ResetsAt),
 		},
 		{
 			Key:     "weekly",
-			Label:   T("每周", "Weekly"),
+			Label:   T("quota.window.weekly"),
 			Percent: u.Weekly.Percent,
 			Status:  normalizeStatus(u.Weekly.Status, u.Weekly.Percent),
 			ResetAt: formatISODisplay(u.Weekly.ResetsAt),
 		},
 		{
 			Key:     "monthly",
-			Label:   T("月度", "Monthly"),
+			Label:   T("quota.window.monthly"),
 			Percent: u.Monthly.Percent,
 			Status:  normalizeStatus(u.Monthly.Status, u.Monthly.Percent),
 			ResetAt: formatISODisplay(u.Monthly.ResetsAt),
@@ -95,10 +95,10 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 func opencodeSummary(monthlyPercent float64) string {
 	switch {
 	case monthlyPercent >= 100:
-		return T("月度额度已用尽，等待重置后可继续使用", "Monthly quota exhausted; wait for the reset to continue")
+		return T("quota.summary.monthly-quota-exhausted")
 	case monthlyPercent >= 80:
-		return Tf("月度额度已用 %.0f%%，余量偏低", "Monthly quota %.0f%% used; running low", monthlyPercent)
+		return Tf("quota.summary.monthly-quota-low", monthlyPercent)
 	default:
-		return Tf("额度充足，月度剩余 %.0f%%", "Quota is sufficient; %.0f%% left this month", 100-monthlyPercent)
+		return Tf("quota.summary.quota-sufficient", 100-monthlyPercent)
 	}
 }

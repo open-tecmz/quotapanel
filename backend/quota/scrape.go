@@ -17,14 +17,14 @@ var scrapeRulesFS embed.FS
 func buildScrapeRuleScript(siteID string) (string, error) {
 	engine, err := scrapeRulesFS.ReadFile("scrape-rules/engine.js")
 	if err != nil {
-		return "", fmt.Errorf(T("读取抓取引擎失败: %w", "Failed to read the scrape engine: %w"), err)
+		return "", fmt.Errorf(T("error.scrape.failed-to-read-scrape-engine"), err)
 	}
 	rules, err := scrapeRulesFS.ReadFile("scrape-rules/" + siteID + ".json")
 	if err != nil {
-		return "", fmt.Errorf(T("缺少站点抓取规则 scrape-rules/%s.json: %w", "Missing site scrape rule scrape-rules/%s.json: %w"), siteID, err)
+		return "", fmt.Errorf(T("error.scrape.missing-site-rule"), siteID, err)
 	}
 	if !strings.Contains(string(engine), "__RULES__") {
-		return "", fmt.Errorf("%s", T("抓取引擎缺少 __RULES__ 占位符", "The scrape engine is missing the __RULES__ placeholder"))
+		return "", fmt.Errorf("%s", T("error.scrape.engine-missing-rules-placeholder"))
 	}
 	return strings.ReplaceAll(string(engine), "__RULES__", string(rules)), nil
 }

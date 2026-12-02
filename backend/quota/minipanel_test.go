@@ -150,6 +150,26 @@ func TestBuildMiniPanelHTMLStaleKeepsData(t *testing.T) {
 	}
 }
 
+func TestBuildMiniPanelHTMLRussianLocale(t *testing.T) {
+	accounts := []AccountView{{ID: 1, Provider: "deepseek", ProviderName: "DeepSeek API", Name: "DeepSeek"}}
+	snaps := map[uint]*Snapshot{1: {
+		AccountID: 1,
+		Status:    "ok",
+		Stale:     true,
+		Windows:   []Window{{Key: "daily", Label: "Сегодня", Percent: 42, Status: "ok", Detail: "42%"}},
+		UpdatedAt: time.Now(),
+	}}
+	html := BuildMiniPanelHTML(accounts, snaps, "ru")
+	for _, want := range []string{`lang="ru"`, "Обновить", "Устарело", "Норма", "Сегодня"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("俄语面板缺少 %q", want)
+		}
+	}
+	if strings.Contains(html, "数据过期") || strings.Contains(html, "刷新") {
+		t.Error("俄语面板不应出现中文文案")
+	}
+}
+
 func TestBuildMiniPanelHTMLErrorOnlyShowsUnknown(t *testing.T) {
 	accounts := []AccountView{{ID: 1, Provider: "deepseek", ProviderName: "DeepSeek API", Name: "DeepSeek"}}
 	snaps := map[uint]*Snapshot{1: {AccountID: 1, Error: "HTTP 401"}}

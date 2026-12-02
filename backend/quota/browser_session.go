@@ -231,7 +231,7 @@ func browserExecutable() (string, error) {
 			return path, nil
 		}
 	}
-	return "", fmt.Errorf("%s", T("未找到 Chrome 或 Edge，请安装浏览器后重试", "Chrome or Edge was not found; install a browser and try again"))
+	return "", fmt.Errorf("%s", T("error.browser.chrome-edge-not-found-install-browser"))
 }
 
 func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
@@ -257,7 +257,7 @@ func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
 	cleanProfileLocks(profile)
 	cmd := exec.Command(path, "--app="+pageURL, "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check")
 	if err := cmd.Start(); err != nil {
-		return fmt.Errorf(T("打开登录窗口失败: %w", "Failed to open the login window: %w"), err)
+		return fmt.Errorf(T("error.browser.failed-to-open-login-window"), err)
 	}
 	acc.track(cmd, false)
 	acc.loginPending = true
@@ -409,7 +409,7 @@ func (m *BrowserSessionManager) port(profile string) (string, error) {
 	}
 	port := strings.TrimSpace(strings.SplitN(string(data), "\n", 2)[0])
 	if _, err := strconv.Atoi(port); err != nil {
-		return "", fmt.Errorf("%s", T("浏览器调试端口无效", "Invalid browser debugging port"))
+		return "", fmt.Errorf("%s", T("error.browser.invalid-browser-debugging-port"))
 	}
 	return port, nil
 }
@@ -434,7 +434,7 @@ func (m *BrowserSessionManager) target(profile string) (*cdpTarget, error) {
 			return &t, nil
 		}
 	}
-	return nil, fmt.Errorf("%s", T("登录窗口尚未准备好", "The login window is not ready yet"))
+	return nil, fmt.Errorf("%s", T("error.browser.login-window-not-ready-yet"))
 }
 
 // ensureTarget 返回该账号可用的调试目标；没有存活会话时先启动一个无头浏览器。
@@ -465,7 +465,7 @@ func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile string
 			return t, nil
 		}
 	}
-	return nil, fmt.Errorf("%s", T("浏览器会话启动超时", "Browser session start timed out"))
+	return nil, fmt.Errorf("%s", T("error.browser.session-start-timed-out"))
 }
 
 func cdpCall(conn *websocket.Conn, id int, method string, params any) (map[string]json.RawMessage, error) {
@@ -483,7 +483,7 @@ func cdpCall(conn *websocket.Conn, id int, method string, params any) (map[strin
 			continue
 		}
 		if e := raw["error"]; len(e) > 0 {
-			return nil, fmt.Errorf(T("浏览器执行失败: %s", "Browser execution failed: %s"), e)
+			return nil, fmt.Errorf(T("error.browser.execution-failed"), e)
 		}
 		return raw, nil
 	}
@@ -494,7 +494,7 @@ func (m *BrowserSessionManager) Run(id uint, pageURL, script string) (string, er
 	acc.mu.Lock()
 	defer acc.mu.Unlock()
 	if acc.loginPending {
-		return "", fmt.Errorf("%s", T("请先在登录窗口完成登录，然后点击“验证登录”", "Sign in in the login window first, then click \"Verify login\""))
+		return "", fmt.Errorf("%s", T("error.browser.sign-login-window-first-then-click"))
 	}
 	profile := m.profile(id)
 
@@ -589,7 +589,7 @@ func (m *BrowserSessionManager) runOnce(acc *browserAccount, profile, pageURL, s
 	}
 	if !ready {
 		logging.Warn("quota browser: account=%d 未进入目标页面（当前 %s）", id, lastState)
-		return "", fmt.Errorf(T("尚未进入供应商页面（当前地址：%s），请在登录窗口完成登录后重试", "The provider page has not been reached (current address: %s); finish signing in in the login window and try again"), lastState)
+		return "", fmt.Errorf(T("error.browser.provider-page-has-not-been-reached"), lastState)
 	}
 	// 已确认处于目标页面，先保存会话 Cookie，保证窗口关闭后无头查询仍可用
 	saveProfileCookies(profile, conn)
@@ -604,17 +604,17 @@ func (m *BrowserSessionManager) runOnce(acc *browserAccount, profile, pageURL, s
 		Exception json.RawMessage `json:"exceptionDetails"`
 	}
 	if err := json.Unmarshal(raw["result"], &result); err != nil {
-		return "", fmt.Errorf(T("浏览器响应格式错误: %w", "Invalid browser response format: %w"), err)
+		return "", fmt.Errorf(T("error.browser.invalid-browser-response-format"), err)
 	}
 	if len(result.Exception) > 0 {
-		return "", fmt.Errorf("%s", T("登录状态或页面查询失败，请重新登录或稍后刷新", "Sign-in state or page query failed; sign in again or refresh later"))
+		return "", fmt.Errorf("%s", T("error.browser.sign-state-page-query-failed-sign"))
 	}
 	var value string
 	if err := json.Unmarshal(result.Result.Value, &value); err != nil {
-		return "", fmt.Errorf(T("浏览器返回值类型不正确: %w", "Unexpected browser return value type: %w"), err)
+		return "", fmt.Errorf(T("error.browser.unexpected-browser-return-value-type"), err)
 	}
 	if value == "" {
-		return "", fmt.Errorf("%s", T("额度页面未返回数据，请确认已登录", "The quota page returned no data; make sure you are signed in"))
+		return "", fmt.Errorf("%s", T("error.browser.quota-page-returned-no-data-make"))
 	}
 	saveProfileCookies(profile, conn)
 	return value, nil
