@@ -34,7 +34,7 @@ func TestLocaleDefaultAndSwitch(t *testing.T) {
 	if got := T("quota.window.weekly"); got != "Неделя" {
 		t.Fatalf("ru 文案错误: %q", got)
 	}
-	if got := Tf("quota.summary.monthly-quota-low", 42.0); got != "Месячная квота использована на 42%; остаток низкий" {
+	if got := Tf("quota.summary.monthly-quota-low", 42.0); got != "Месячная квота использована на 42%; осталось мало" {
 		t.Fatalf("ru 格式化文案错误: %q", got)
 	}
 }
