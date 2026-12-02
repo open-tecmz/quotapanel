@@ -77,14 +77,14 @@ func TestCommandcodeSubscriptionMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "GOAT" || snap.Status != "active" || snap.Balances[0].Value != "剩余 $35.00 / 合计 $70.03（已用 $35.03）" {
+	if snap.Plan.String() != "GOAT" || snap.Status != "active" || snap.Balances[0].Value.String() != "剩余 $35.00 / 合计 $70.03（已用 $35.03）" {
 		t.Fatalf("订阅映射不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 3 || snap.Windows[0].Key != "rolling" || snap.Windows[1].Key != "weekly" || snap.Windows[2].Key != "monthly" {
 		t.Fatalf("应显示滚动、每周、月度三个额度窗口: %+v", snap.Windows)
 	}
 	monthly := snap.Windows[2]
-	if monthly.Detail != "$35.03 / $70.03" || monthly.Percent < 50 || monthly.Percent > 50.1 || monthly.ResetAt != formatISODisplay("2026-10-17T07:52:42.000Z") {
+	if monthly.Detail.String() != "$35.03 / $70.03" || monthly.Percent < 50 || monthly.Percent > 50.1 || monthly.ResetAt != formatISODisplay("2026-10-17T07:52:42.000Z") {
 		t.Fatalf("月度额度窗口不正确: %+v", monthly)
 	}
 	if !requests[commandcodePathWhoami+"?limits=1"] || !requests[commandcodePathCredits] || !requests[commandcodePathSubs] || !requests[commandcodePathSummary+"?since=2026-09-17T07%3A52%3A42.000Z"] {
@@ -113,7 +113,7 @@ func TestCommandcodeOrganizationScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Provider" || snap.Status != "active" || len(snap.Windows) != 0 || len(snap.Balances) != 3 || strings.Contains(snap.Summary, "月度") {
+	if snap.Plan.String() != "Provider" || snap.Status != "active" || len(snap.Windows) != 0 || len(snap.Balances) != 3 || strings.Contains(snap.Summary.String(), "月度") {
 		t.Fatalf("按量套餐不应显示虚构月度额度: %+v", snap)
 	}
 }
@@ -132,10 +132,10 @@ func TestDeepseekBalanceMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "deepseek" || snap.Status != "ok" || len(snap.Balances) != 1 || snap.Balances[0].Value != "¥474.63" {
+	if snap.Provider != "deepseek" || snap.Status != "ok" || len(snap.Balances) != 1 || snap.Balances[0].Value.String() != "¥474.63" {
 		t.Fatalf("DeepSeek 余额映射不正确: %+v", snap)
 	}
-	if len(snap.Stats) != 2 || snap.Stats[1].Value != "¥474.63" {
+	if len(snap.Stats) != 2 || snap.Stats[1].Value.String() != "¥474.63" {
 		t.Fatalf("DeepSeek 明细不正确: %+v", snap.Stats)
 	}
 }
@@ -148,17 +148,17 @@ func TestMimoPlanUsageMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Lite 月度套餐" || snap.Status != "ok" {
+	if snap.Plan.String() != "Lite 月度套餐" || snap.Status != "ok" {
 		t.Fatalf("MiMo 概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 1 {
 		t.Fatalf("MiMo 应有且仅有一个套餐用量窗口: %+v", snap.Windows)
 	}
 	w := snap.Windows[0]
-	if w.Label != "套餐用量" || w.Detail != "508.6M / 4.1B" || w.Percent != 12 || w.ResetAt != "2026-10-23 23:59:59 (UTC)" {
+	if w.Label.String() != "套餐用量" || w.Detail.String() != "508.6M / 4.1B" || w.Percent != 12 || w.ResetAt != "2026-10-23 23:59:59 (UTC)" {
 		t.Fatalf("MiMo 套餐用量不正确: %+v", w)
 	}
-	if len(snap.Stats) != 2 || snap.Stats[0].Value != "45.3M Tokens" || snap.Stats[1].Value != "213 次" {
+	if len(snap.Stats) != 2 || snap.Stats[0].Value.String() != "45.3M Tokens" || snap.Stats[1].Value.String() != "213 次" {
 		t.Fatalf("MiMo 用量统计不正确: %+v", snap.Stats)
 	}
 }
@@ -224,7 +224,7 @@ func TestDevinStatusMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Max" || len(snap.Windows) != 2 || snap.Windows[1].Percent != 60 || len(snap.Balances) != 1 || snap.Balances[0].Value != "$964.22" {
+	if snap.Plan.String() != "Max" || len(snap.Windows) != 2 || snap.Windows[1].Percent != 60 || len(snap.Balances) != 1 || snap.Balances[0].Value.String() != "$964.22" {
 		t.Fatalf("Devin 映射结果异常: %+v", snap)
 	}
 }

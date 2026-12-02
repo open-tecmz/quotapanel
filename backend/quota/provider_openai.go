@@ -46,5 +46,5 @@ func (openaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if resp.HasMore {
 		summary = T("quota.summary.more-cost-pages")
 	}
-	return &Snapshot{Provider: "openai-api", Plan: T("quota.plan.organization-api-spend"), Status: "active", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{{Label: T("quota.field.last-30-days"), Value: fmt.Sprintf("$%.2f", total)}}, Summary: summary, UpdatedAt: now()}, nil
+	return &Snapshot{Provider: "openai-api", Plan: Msg("quota.plan.organization-api-spend"), Status: "active", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{{Label: Msg("quota.field.last-30-days"), Value: Lit(fmt.Sprintf("$%.2f", total))}}, Summary: Lit(summary), UpdatedAt: now()}, nil
 }

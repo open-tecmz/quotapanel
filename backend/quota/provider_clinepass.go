@@ -54,7 +54,7 @@ func queryClinePass(qc *QueryContext, base string) (*Snapshot, error) {
 		return nil, fmt.Errorf("%s", T("error.clinepass.cline-pass-returned-success-false-cannot"))
 	}
 
-	snap := &Snapshot{Provider: "clinepass", Plan: "Cline Pass", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "clinepass", Plan: Lit("Cline Pass"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	for _, limit := range resp.Data.Limits {
 		key, label, ok := clinePassWindow(limit.Type)
 		if !ok || limit.PercentUsed == nil {
@@ -81,15 +81,15 @@ func queryClinePass(qc *QueryContext, base string) (*Snapshot, error) {
 	return snap, nil
 }
 
-func clinePassWindow(kind string) (string, string, bool) {
+func clinePassWindow(kind string) (string, Localized, bool) {
 	switch kind {
 	case "five_hour":
-		return "five-hour", T("quota.window.5h"), true
+		return "five-hour", Msg("quota.window.5h"), true
 	case "weekly":
-		return "weekly", T("quota.window.weekly"), true
+		return "weekly", Msg("quota.window.weekly"), true
 	case "monthly":
-		return "monthly", T("quota.window.monthly"), true
+		return "monthly", Msg("quota.window.monthly"), true
 	default:
-		return "", "", false
+		return "", Localized{}, false
 	}
 }

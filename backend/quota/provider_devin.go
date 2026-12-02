@@ -65,8 +65,8 @@ func (devinProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 func mapDevinStatus(result devinStatus) (*Snapshot, error) {
 	plan := result.UserStatus.PlanStatus
-	snap := &Snapshot{Provider: "devin", Plan: plan.PlanInfo.PlanName, Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	add := func(key, label string, remaining, reset json.RawMessage) {
+	snap := &Snapshot{Provider: "devin", Plan: Lit(plan.PlanInfo.PlanName), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	add := func(key string, label Localized, remaining, reset json.RawMessage) {
 		value, ok := devinNumber(remaining)
 		if !ok {
 			return
@@ -83,15 +83,15 @@ func mapDevinStatus(result devinStatus) (*Snapshot, error) {
 		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, ResetAt: resetAt})
 	}
 	if !plan.PlanInfo.HideDailyQuota {
-		add("daily", T("quota.window.daily"), plan.DailyRemaining, plan.DailyReset)
+		add("daily", Msg("quota.window.daily"), plan.DailyRemaining, plan.DailyReset)
 	}
 	if len(plan.WeeklyRemaining) > 0 {
-		add("weekly", T("quota.window.weekly"), plan.WeeklyRemaining, plan.WeeklyReset)
+		add("weekly", Msg("quota.window.weekly"), plan.WeeklyRemaining, plan.WeeklyReset)
 	} else if plan.PlanInfo.HideDailyQuota {
-		add("weekly", T("quota.window.weekly"), plan.DailyRemaining, plan.WeeklyReset)
+		add("weekly", Msg("quota.window.weekly"), plan.DailyRemaining, plan.WeeklyReset)
 	}
 	if micros, ok := devinNumber(plan.OverageBalance); ok {
-		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.overage-balance"), Value: fmt.Sprintf("$%.2f", max(0, micros)/1_000_000)})
+		snap.Balances = append(snap.Balances, Stat{Label: Msg("quota.field.overage-balance"), Value: Lit(fmt.Sprintf("$%.2f", max(0, micros)/1_000_000))})
 	}
 	if len(snap.Windows) == 0 && len(snap.Balances) == 0 {
 		return nil, fmt.Errorf("%s", T("error.devin.returned-no-recognizable-quota"))

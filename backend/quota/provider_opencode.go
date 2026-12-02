@@ -58,21 +58,21 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	windows := []Window{
 		{
 			Key:     "rolling",
-			Label:   T("quota.window.rolling-5h"),
+			Label:   Msg("quota.window.rolling-5h"),
 			Percent: u.Rolling.Percent,
 			Status:  normalizeStatus(u.Rolling.Status, u.Rolling.Percent),
 			ResetAt: formatISODisplay(u.Rolling.ResetsAt),
 		},
 		{
 			Key:     "weekly",
-			Label:   T("quota.window.weekly"),
+			Label:   Msg("quota.window.weekly"),
 			Percent: u.Weekly.Percent,
 			Status:  normalizeStatus(u.Weekly.Status, u.Weekly.Percent),
 			ResetAt: formatISODisplay(u.Weekly.ResetsAt),
 		},
 		{
 			Key:     "monthly",
-			Label:   T("quota.window.monthly"),
+			Label:   Msg("quota.window.monthly"),
 			Percent: u.Monthly.Percent,
 			Status:  normalizeStatus(u.Monthly.Status, u.Monthly.Percent),
 			ResetAt: formatISODisplay(u.Monthly.ResetsAt),
@@ -81,7 +81,7 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 
 	snap := &Snapshot{
 		Provider:  "opencode",
-		Plan:      "OpenCode Go",
+		Plan:      Lit("OpenCode Go"),
 		Status:    normalizeStatus(u.Monthly.Status, u.Monthly.Percent),
 		Windows:   windows,
 		Balances:  []Stat{},
@@ -92,13 +92,13 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	return snap, nil
 }
 
-func opencodeSummary(monthlyPercent float64) string {
+func opencodeSummary(monthlyPercent float64) Localized {
 	switch {
 	case monthlyPercent >= 100:
-		return T("quota.summary.monthly-quota-exhausted")
+		return Msg("quota.summary.monthly-quota-exhausted")
 	case monthlyPercent >= 80:
-		return Tf("quota.summary.monthly-quota-low", monthlyPercent)
+		return Msg("quota.summary.monthly-quota-low", monthlyPercent)
 	default:
-		return Tf("quota.summary.quota-sufficient", 100-monthlyPercent)
+		return Msg("quota.summary.quota-sufficient", 100-monthlyPercent)
 	}
 }

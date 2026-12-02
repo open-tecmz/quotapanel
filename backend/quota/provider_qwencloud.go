@@ -142,7 +142,7 @@ func queryQwenCloud(qc *QueryContext, opts qwenCloudOptions) (*Snapshot, error) 
 
 	snap := &Snapshot{
 		Provider:  "qwen-cloud",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    "ok",
 		Windows:   windows,
 		Balances:  []Stat{},
@@ -443,7 +443,7 @@ func qwenCloudFindString(value interface{}, keys []string) string {
 
 func qwenCloudWindows(usage map[string]interface{}) []Window {
 	windows := make([]Window, 0, 3)
-	add := func(key, label, percentKey, resetKey string) {
+	add := func(key string, label Localized, percentKey, resetKey string) {
 		raw, ok := qwenCloudLookup(usage, percentKey)
 		if !ok {
 			return
@@ -465,9 +465,9 @@ func qwenCloudWindows(usage map[string]interface{}) []Window {
 			ResetAt: resetAt,
 		})
 	}
-	add("five-hour", T("quota.window.5h"), "per5HourPercentage", "per5HourResetTime")
-	add("weekly", T("quota.window.weekly"), "per1WeekPercentage", "per1WeekResetTime")
-	add("monthly", T("quota.window.monthly"), "per1MonthPercentage", "per1MonthResetTime")
+	add("five-hour", Msg("quota.window.5h"), "per5HourPercentage", "per5HourResetTime")
+	add("weekly", Msg("quota.window.weekly"), "per1WeekPercentage", "per1WeekResetTime")
+	add("monthly", Msg("quota.window.monthly"), "per1MonthPercentage", "per1MonthResetTime")
 	return windows
 }
 
@@ -547,7 +547,7 @@ func qwenCloudApplyTotals(windows []Window, totals qwenCloudTotals) {
 			continue
 		}
 		used := total * windows[i].Percent / 100
-		windows[i].Detail = qwenCloudAmount(used) + " / " + qwenCloudAmount(total) + " credits used"
+		windows[i].Detail = Lit(qwenCloudAmount(used) + " / " + qwenCloudAmount(total) + " credits used")
 	}
 }
 

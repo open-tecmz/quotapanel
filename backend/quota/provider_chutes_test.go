@@ -29,21 +29,21 @@ func TestChutesSubscriptionMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "chutes" || snap.Plan != "Pro" || snap.Status != "ok" {
+	if snap.Provider != "chutes" || snap.Plan.String() != "Pro" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 2 {
 		t.Fatalf("应有两个窗口: %+v", snap.Windows)
 	}
 	rolling := snap.Windows[0]
-	if rolling.Key != "four-hour" || rolling.Percent != 40 || rolling.Detail != "40 / 100 requests" {
+	if rolling.Key != "four-hour" || rolling.Percent != 40 || rolling.Detail.String() != "40 / 100 requests" {
 		t.Fatalf("4 小时窗口不正确: %+v", rolling)
 	}
 	if rolling.ResetAt != formatFlexTime("2026-06-13T18:00:00Z") {
 		t.Fatalf("ISO 重置时间不正确: %s", rolling.ResetAt)
 	}
 	monthly := snap.Windows[1]
-	if monthly.Key != "monthly" || monthly.Percent != 25 || monthly.Detail != "250 / 1000 credits" {
+	if monthly.Key != "monthly" || monthly.Percent != 25 || monthly.Detail.String() != "250 / 1000 credits" {
 		t.Fatalf("月度窗口不正确: %+v", monthly)
 	}
 	if monthly.ResetAt != formatFlexTime("1780000000000") {
@@ -100,7 +100,7 @@ func TestChutesFallbackQuotas(t *testing.T) {
 		t.Fatalf("回退接口应生成一个窗口: %+v", snap)
 	}
 	window := snap.Windows[0]
-	if window.Key != "four-hour" || window.Percent != 10 || window.Detail != "10 / 100 credits" {
+	if window.Key != "four-hour" || window.Percent != 10 || window.Detail.String() != "10 / 100 credits" {
 		t.Fatalf("回退窗口不正确: %+v", window)
 	}
 	if window.ResetAt != formatFlexTime("1770000000") {

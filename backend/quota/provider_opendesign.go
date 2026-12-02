@@ -248,7 +248,7 @@ func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 	snap := &Snapshot{
 		Provider:  "opendesign",
-		Plan:      opendesignTierLabel(tier),
+		Plan:      Lit(opendesignTierLabel(tier)),
 		Status:    "ok",
 		Windows:   []Window{},
 		Balances:  []Stat{},
@@ -278,7 +278,7 @@ func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 				Label:   label,
 				Percent: percent,
 				Status:  normalizeStatus("", percent),
-				Detail:  opendesignWindowDetail(used, limit, creditsPerUSD, w.UsedCredits, w.LimitCredits),
+				Detail:  Lit(opendesignWindowDetail(used, limit, creditsPerUSD, w.UsedCredits, w.LimitCredits)),
 				ResetAt: reset,
 			}
 			if window.Status == "exceeded" {
@@ -291,10 +291,10 @@ func queryOpenDesign(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 
 	if balance != "" {
-		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.wallet-balance"), Value: opendesignUSD(balance)})
+		snap.Balances = append(snap.Balances, Stat{Label: Msg("quota.field.wallet-balance"), Value: Lit(opendesignUSD(balance))})
 	}
 	if preflight.Funding != "" {
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.funding-source"), Value: opendesignFundingLabel(preflight.Funding)})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.funding-source"), Value: opendesignFundingLabel(preflight.Funding)})
 	}
 	snap.Summary = opendesignSummary(snap.Windows, plan != nil && plan.Eligible, plan != nil)
 	return snap, nil
@@ -349,20 +349,20 @@ func formatCredits(v string) string {
 	return b.String()
 }
 
-func opendesignWindowMeta(seconds int64) (string, string) {
+func opendesignWindowMeta(seconds int64) (string, Localized) {
 	switch {
 	case seconds == 5*60*60:
-		return "five-hour", T("quota.window.5h")
+		return "five-hour", Msg("quota.window.5h")
 	case seconds == 7*24*60*60:
-		return "weekly", T("quota.window.weekly")
+		return "weekly", Msg("quota.window.weekly")
 	case seconds > 0 && seconds%(24*60*60) == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.days", seconds/(24*60*60))
+		return fmt.Sprintf("window-%ds", seconds), Msg("quota.field.days", seconds/(24*60*60))
 	case seconds > 0 && seconds%3600 == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.hours", seconds/3600)
+		return fmt.Sprintf("window-%ds", seconds), Msg("quota.field.hours", seconds/3600)
 	case seconds > 0 && seconds%60 == 0:
-		return fmt.Sprintf("window-%ds", seconds), Tf("quota.field.minutes", seconds/60)
+		return fmt.Sprintf("window-%ds", seconds), Msg("quota.field.minutes", seconds/60)
 	default:
-		return fmt.Sprintf("window-%ds", seconds), T("quota.window.quota-window")
+		return fmt.Sprintf("window-%ds", seconds), Msg("quota.window.quota-window")
 	}
 }
 
@@ -382,16 +382,16 @@ func opendesignTierLabel(tier string) string {
 	return "OpenDesign"
 }
 
-func opendesignFundingLabel(funding string) string {
+func opendesignFundingLabel(funding string) Localized {
 	switch funding {
 	case "coding_plan":
-		return T("quota.window.design-coding-plan")
+		return Msg("quota.window.design-coding-plan")
 	case "wallet":
-		return T("quota.field.wallet-balance")
+		return Msg("quota.field.wallet-balance")
 	case "gateway":
-		return T("quota.window.gateway")
+		return Msg("quota.window.gateway")
 	}
-	return funding
+	return Lit(funding)
 }
 
 func opendesignUSD(v string) string {
@@ -402,12 +402,12 @@ func opendesignUSD(v string) string {
 	return fmt.Sprintf("$%.2f", n)
 }
 
-func opendesignSummary(windows []Window, eligible, hasPlan bool) string {
+func opendesignSummary(windows []Window, eligible, hasPlan bool) Localized {
 	if len(windows) == 0 {
 		if hasPlan && !eligible {
-			return T("error.opendesign.no-active-plan")
+			return Msg("error.opendesign.no-active-plan")
 		}
-		return T("error.opendesign.no-quota-windows")
+		return Msg("error.opendesign.no-quota-windows")
 	}
 	worst := 0.0
 	for _, w := range windows {
@@ -417,11 +417,11 @@ func opendesignSummary(windows []Window, eligible, hasPlan bool) string {
 	}
 	switch {
 	case worst >= 100:
-		return T("quota.summary.quota-windows-exhausted")
+		return Msg("quota.summary.quota-windows-exhausted")
 	case worst >= 80:
-		return Tf("quota.summary.quota-low", worst)
+		return Msg("quota.summary.quota-low", worst)
 	default:
-		return Tf("quota.summary.quota-sufficient-at-most", worst)
+		return Msg("quota.summary.quota-sufficient-at-most", worst)
 	}
 }
 

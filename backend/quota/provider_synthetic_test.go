@@ -30,7 +30,7 @@ func TestSyntheticPlanWeekly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "synthetic" || snap.Plan != "Starter" || len(snap.Windows) != 1 {
+	if snap.Provider != "synthetic" || snap.Plan.String() != "Starter" || len(snap.Windows) != 1 {
 		t.Fatalf("Synthetic 映射不正确: %+v", snap)
 	}
 	w := snap.Windows[0]

@@ -47,7 +47,7 @@ func SnapshotHasData(s *Snapshot) bool {
 	if s == nil {
 		return false
 	}
-	return s.Status != "" || s.Plan != "" || s.Summary != "" || len(s.Windows) > 0 || len(s.Balances) > 0 || len(s.Stats) > 0
+	return s.Status != "" || !s.Plan.Empty() || !s.Summary.Empty() || len(s.Windows) > 0 || len(s.Balances) > 0 || len(s.Stats) > 0
 }
 
 // truncateText 截断过长文本，用于日志与错误提示中展示原始响应片段。

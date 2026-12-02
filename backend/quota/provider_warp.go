@@ -149,9 +149,9 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 		return nil, fmt.Errorf("%s", T("error.warp.returned-no-request-quota-information"))
 	}
 
-	snap := &Snapshot{Provider: "warp", Plan: "Warp", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "warp", Plan: Lit("Warp"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	if info.IsUnlimited {
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.request-quota"), Value: T("quota.field.unlimited")})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.request-quota"), Value: Msg("quota.field.unlimited")})
 	} else if info.RequestLimit != nil && *info.RequestLimit > 0 {
 		used := 0.0
 		if info.RequestsUsed != nil {
@@ -160,10 +160,10 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 		percent := percentFromUsed(used, float64(*info.RequestLimit))
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "monthly",
-			Label:   T("quota.window.monthly-requests"),
+			Label:   Msg("quota.window.monthly-requests"),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
-			Detail:  fmt.Sprintf("%.0f / %.0f", used, float64(*info.RequestLimit)),
+			Detail:  Lit(fmt.Sprintf("%.0f / %.0f", used, float64(*info.RequestLimit))),
 			ResetAt: formatFlexTime(string(info.NextRefreshTime)),
 		})
 	}
@@ -182,7 +182,7 @@ func queryWarp(qc *QueryContext, base string) (*Snapshot, error) {
 		}
 	}
 	if len(grants) > 0 && (granted > 0 || remaining > 0) {
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.bonus-grants"), Value: Tf("quota.field.remaining", remaining, granted)})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.bonus-grants"), Value: Msg("quota.field.remaining", remaining, granted)})
 	}
 
 	if len(snap.Windows) == 0 && !info.IsUnlimited {

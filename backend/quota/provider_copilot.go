@@ -29,8 +29,11 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := httpGetJSON("https://api.github.com/copilot_internal/user", map[string]string{"Authorization": "token " + strings.TrimSpace(qc.Account.Key), "Accept": "application/json", "X-GitHub-Api-Version": "2025-04-01", "User-Agent": "QuotaPanel/1.0"}, &resp); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "copilot", Plan: resp.Plan, Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	for _, item := range []struct{ key, label string }{{"premium_interactions", T("quota.field.premium-requests")}, {"premium_requests", T("quota.field.premium-requests")}, {"chat", T("quota.field.chat")}, {"completions", T("quota.field.completions")}} {
+	snap := &Snapshot{Provider: "copilot", Plan: Lit(resp.Plan), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	for _, item := range []struct {
+		key   string
+		label Localized
+	}{{"premium_interactions", Msg("quota.field.premium-requests")}, {"premium_requests", Msg("quota.field.premium-requests")}, {"chat", Msg("quota.field.chat")}, {"completions", Msg("quota.field.completions")}} {
 		v, ok := resp.Snapshots[item.key]
 		if !ok {
 			continue
@@ -39,7 +42,7 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 			continue
 		}
 		if v.Unlimited || v.Entitlement < 0 || v.Remaining < 0 {
-			snap.Stats = append(snap.Stats, Stat{Label: item.label, Value: T("quota.field.unlimited")})
+			snap.Stats = append(snap.Stats, Stat{Label: item.label, Value: Msg("quota.field.unlimited")})
 			continue
 		}
 		if v.Entitlement == 0 {
@@ -57,7 +60,7 @@ func (copilotProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		} else if status == "warning" && snap.Status == "ok" {
 			snap.Status = "warning"
 		}
-		snap.Windows = append(snap.Windows, Window{Key: item.key, Label: item.label, Percent: percent, Status: status, Detail: fmt.Sprintf("%.0f / %.0f", used, v.Entitlement), ResetAt: formatISODisplay(resp.ResetDate)})
+		snap.Windows = append(snap.Windows, Window{Key: item.key, Label: item.label, Percent: percent, Status: status, Detail: Lit(fmt.Sprintf("%.0f / %.0f", used, v.Entitlement)), ResetAt: formatISODisplay(resp.ResetDate)})
 	}
 	if len(snap.Windows) == 0 && len(snap.Stats) == 0 {
 		return nil, fmt.Errorf("%s", T("error.copilot.returned-no-recognizable-usage"))

@@ -272,9 +272,7 @@ onMounted(async () => {
       sidebar: read('.app-sidebar', 'backgroundColor'),
     }
   })
-  testActionSet('QuotaSetting.setLocale', (params: unknown) =>
-    doLocale((params as { locale: LocaleCode }).locale)
-  )
+  testActionSet('QuotaSetting.setLocale', (params: unknown) => doLocale((params as { locale: LocaleCode }).locale))
   testActionSet('QuotaSetting.setTheme', (params: unknown) => doTheme((params as { dark: boolean }).dark))
   testActionSet('QuotaSetting.setCloseAction', (params: unknown) =>
     doCloseAction((params as { action: string }).action)

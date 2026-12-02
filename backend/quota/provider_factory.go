@@ -86,7 +86,7 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 				windows = factoryLimitWindows(billingObject)
 			}
 			if cents, ok := factoryNumber(factoryLookup(billingObject, "extraUsageBalanceCents")); ok {
-				stats = append(stats, Stat{Label: T("quota.field.extra-usage-balance"), Value: fmt.Sprintf("$%.2f", cents/100)})
+				stats = append(stats, Stat{Label: Msg("quota.field.extra-usage-balance"), Value: Lit(fmt.Sprintf("$%.2f", cents/100))})
 			}
 		}
 	}
@@ -123,7 +123,7 @@ func queryFactory(qc *QueryContext, base string) (*Snapshot, error) {
 
 	snap := &Snapshot{
 		Provider:  "factory",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    "ok",
 		Windows:   windows,
 		Balances:  []Stat{},
@@ -280,7 +280,7 @@ func factoryPoolWindows(pool map[string]interface{}, keyPrefix, labelPrefix stri
 		percent = clampPercent(percent)
 		windows = append(windows, Window{
 			Key:     keyPrefix + spec.key,
-			Label:   labelPrefix + spec.label,
+			Label:   Lit(labelPrefix + spec.label),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
 			ResetAt: formatFlexTime(resetAt),
@@ -319,7 +319,7 @@ func factoryUsageWindows(usage map[string]interface{}) []Window {
 	}
 	reset := factoryTimeText(factoryLookup(usage, "endDate"))
 	windows := make([]Window, 0, 2)
-	add := func(key, label, objectKey string) {
+	add := func(key string, label Localized, objectKey string) {
 		object, _ := factoryLookup(usage, objectKey).(map[string]interface{})
 		if object == nil {
 			return
@@ -333,12 +333,12 @@ func factoryUsageWindows(usage map[string]interface{}) []Window {
 			Label:   label,
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
-			Detail:  factoryUsageDetail(object),
+			Detail:  Lit(factoryUsageDetail(object)),
 			ResetAt: formatFlexTime(reset),
 		})
 	}
-	add("standard", T("quota.field.standard-tokens"), "standard")
-	add("premium", T("quota.field.premium-tokens"), "premium")
+	add("standard", Msg("quota.field.standard-tokens"), "standard")
+	add("premium", Msg("quota.field.premium-tokens"), "premium")
 	return windows
 }
 

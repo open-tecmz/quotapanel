@@ -39,8 +39,8 @@ func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := httpGetJSON("https://api.kimi.com/coding/v1/usages", map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}, &resp); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "kimi-code", Plan: "Kimi Coding Plan", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	add := func(key, label string, used, limit float64, reset string) {
+	snap := &Snapshot{Provider: "kimi-code", Plan: Lit("Kimi Coding Plan"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	add := func(key string, label Localized, used, limit float64, reset string) {
 		if limit <= 0 || math.IsNaN(limit) || math.IsNaN(used) || used < 0 {
 			return
 		}
@@ -51,16 +51,16 @@ func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		} else if status == "warning" && snap.Status == "ok" {
 			snap.Status = "warning"
 		}
-		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: fmt.Sprintf("%.0f / %.0f", used, limit), ResetAt: formatISODisplay(reset)})
+		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: Lit(fmt.Sprintf("%.0f / %.0f", used, limit)), ResetAt: formatISODisplay(reset)})
 	}
 	used, _ := strconv.ParseFloat(resp.Usage.Used, 64)
 	limit, _ := strconv.ParseFloat(resp.Usage.Limit, 64)
-	add("weekly", T("quota.window.weekly"), used, limit, resp.Usage.ResetTime)
+	add("weekly", Msg("quota.window.weekly"), used, limit, resp.Usage.ResetTime)
 	for i, w := range resp.Limits {
 		limit, _ := strconv.ParseFloat(w.Detail.Limit, 64)
 		remaining, _ := strconv.ParseFloat(w.Detail.Remaining, 64)
 		label := kimiWindowLabel(w.Window.Duration, w.Window.TimeUnit)
-		add(fmt.Sprintf("window-%d", i), label, max(0, limit-remaining), limit, w.Detail.ResetTime)
+		add(fmt.Sprintf("window-%d", i), Lit(label), max(0, limit-remaining), limit, w.Detail.ResetTime)
 	}
 	if len(snap.Windows) == 0 {
 		return nil, fmt.Errorf("%s", T("error.kimicode.kimi-returned-no-coding-plan-usage"))

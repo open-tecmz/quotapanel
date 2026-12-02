@@ -57,7 +57,7 @@ func TestFactoryTokenRateLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Team" || snap.Status != "ok" {
+	if snap.Plan.String() != "Team" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 6 {
@@ -69,10 +69,10 @@ func TestFactoryTokenRateLimits(t *testing.T) {
 	if snap.Windows[1].Percent != 34 || snap.Windows[2].Percent != 56 {
 		t.Fatalf("standard 窗口不正确: %+v", snap.Windows)
 	}
-	if snap.Windows[3].Key != "core-five-hour" || snap.Windows[3].Label != "Core 5 小时" || snap.Windows[3].Percent != 7 {
+	if snap.Windows[3].Key != "core-five-hour" || snap.Windows[3].Label.String() != "Core 5 小时" || snap.Windows[3].Percent != 7 {
 		t.Fatalf("core 窗口不正确: %+v", snap.Windows[3])
 	}
-	if len(snap.Stats) != 1 || snap.Stats[0].Value != "$25.00" {
+	if len(snap.Stats) != 1 || snap.Stats[0].Value.String() != "$25.00" {
 		t.Fatalf("额外用量余额不正确: %+v", snap.Stats)
 	}
 }
@@ -153,7 +153,7 @@ func TestFactoryUsageFallback(t *testing.T) {
 	if len(snap.Windows) != 2 {
 		t.Fatalf("应有两个窗口: %+v", snap.Windows)
 	}
-	if snap.Windows[0].Percent != 10 || snap.Windows[0].Detail != "100 / 1000 tokens" {
+	if snap.Windows[0].Percent != 10 || snap.Windows[0].Detail.String() != "100 / 1000 tokens" {
 		t.Fatalf("standard 窗口不正确: %+v", snap.Windows[0])
 	}
 	if snap.Windows[1].Percent != 12.5 {

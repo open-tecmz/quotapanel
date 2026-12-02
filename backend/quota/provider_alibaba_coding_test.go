@@ -55,13 +55,13 @@ func TestAlibabaCodingMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "alibaba-coding" || snap.Plan != "Active Pro" || snap.Status != "ok" {
+	if snap.Provider != "alibaba-coding" || snap.Plan.String() != "Active Pro" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 3 {
 		t.Fatalf("应有三个窗口: %+v", snap.Windows)
 	}
-	if snap.Windows[0].Key != "five-hour" || snap.Windows[0].Percent != 5.2 || snap.Windows[0].Detail != "52 / 1000" {
+	if snap.Windows[0].Key != "five-hour" || snap.Windows[0].Percent != 5.2 || snap.Windows[0].Detail.String() != "52 / 1000" {
 		t.Fatalf("5 小时窗口不正确: %+v", snap.Windows[0])
 	}
 	if snap.Windows[0].ResetAt != formatFlexTime("1770000000000") {
@@ -88,7 +88,7 @@ func TestAlibabaCodingPicksActiveInstance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Active Pro" || snap.Windows[0].Percent != 20 {
+	if snap.Plan.String() != "Active Pro" || snap.Windows[0].Percent != 20 {
 		t.Fatalf("应优先使用有效实例: %+v", snap)
 	}
 }

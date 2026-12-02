@@ -170,7 +170,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 
 	snap := &Snapshot{
 		Provider:  "commandcode",
-		Plan:      "",
+		Plan:      Localized{},
 		Windows:   []Window{},
 		Balances:  []Stat{},
 		Stats:     []Stat{},
@@ -201,7 +201,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 		}
 		snap.Status = subs.Data.Status
 		if subs.Data.CurrentPeriodStart != "" && subs.Data.CurrentPeriodEnd != "" {
-			snap.Summary = Tf(
+			snap.Summary = Msg(
 				"quota.summary.billing-period",
 				formatISODisplay(subs.Data.CurrentPeriodStart),
 				formatISODisplay(subs.Data.CurrentPeriodEnd),
@@ -212,16 +212,16 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 	}
 	plan, hasPlan := lookupCommandcodePlan(planID)
 	if hasPlan {
-		snap.Plan = plan.Name
+		snap.Plan = Lit(plan.Name)
 	}
 
 	for _, w := range []struct {
 		key   string
-		label string
+		label Localized
 		win   *commandcodeWindow
 	}{
-		{"rolling", T("quota.window.rolling-5h"), credits.WindowLimits.FiveHour},
-		{"weekly", T("quota.window.weekly"), credits.WindowLimits.Weekly},
+		{"rolling", Msg("quota.window.rolling-5h"), credits.WindowLimits.FiveHour},
+		{"weekly", Msg("quota.window.weekly"), credits.WindowLimits.Weekly},
 	} {
 		if w.win == nil {
 			continue
@@ -239,7 +239,7 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 			Label:   w.label,
 			Percent: pct,
 			Status:  status,
-			Detail:  fmt.Sprintf("$%.2f / $%.2f", w.win.Used, w.win.Cap),
+			Detail:  Lit(fmt.Sprintf("$%.2f / $%.2f", w.win.Used, w.win.Cap)),
 			ResetAt: formatEpochMillis(w.win.ResetAt),
 		})
 	}
@@ -258,37 +258,37 @@ func queryCommandcode(qc *QueryContext, apiBase string) (*Snapshot, error) {
 			}
 			snap.Windows = append(snap.Windows, Window{
 				Key:     "monthly",
-				Label:   T("quota.window.monthly"),
+				Label:   Msg("quota.window.monthly"),
 				Percent: percent,
 				Status:  normalizeStatus("", percent),
-				Detail:  fmt.Sprintf("$%.2f / $%.2f", used, monthlyTotal),
+				Detail:  Lit(fmt.Sprintf("$%.2f / $%.2f", used, monthlyTotal)),
 				ResetAt: resetAt,
 			})
 		}
 		snap.Balances = append(snap.Balances, Stat{
-			Label: T("quota.field.current-monthly-allowance"),
-			Value: Tf("quota.summary.remaining-total-used", c.MonthlyCredits, monthlyTotal, used),
+			Label: Msg("quota.field.current-monthly-allowance"),
+			Value: Msg("quota.summary.remaining-total-used", c.MonthlyCredits, monthlyTotal, used),
 		})
 	} else if hasMonthlyAllowance {
-		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.monthly-allowance"), Value: fmt.Sprintf("$%.2f", c.MonthlyCredits)})
+		snap.Balances = append(snap.Balances, Stat{Label: Msg("quota.field.monthly-allowance"), Value: Lit(fmt.Sprintf("$%.2f", c.MonthlyCredits))})
 	}
 	snap.Balances = append(snap.Balances,
-		Stat{Label: T("quota.field.extra-credits"), Value: fmt.Sprintf("$%.2f", c.PurchasedCredits), Muted: true},
-		Stat{Label: T("quota.field.granted-credits"), Value: fmt.Sprintf("$%.2f", c.FreeCredits), Muted: true},
-		Stat{Label: T("quota.field.total-available"), Value: fmt.Sprintf("$%.2f", available)},
+		Stat{Label: Msg("quota.field.extra-credits"), Value: Lit(fmt.Sprintf("$%.2f", c.PurchasedCredits)), Muted: true},
+		Stat{Label: Msg("quota.field.granted-credits"), Value: Lit(fmt.Sprintf("$%.2f", c.FreeCredits)), Muted: true},
+		Stat{Label: Msg("quota.field.total-available"), Value: Lit(fmt.Sprintf("$%.2f", available))},
 	)
 
 	snap.Stats = append(snap.Stats,
-		Stat{Label: T("quota.field.requests"), Value: Tf("quota.summary.succeeded-failed", summary.TotalCount, summary.CompletedCount, summary.FailedCount)},
-		Stat{Label: T("quota.field.success-rate"), Value: fmt.Sprintf("%.0f%%", summary.SuccessRate)},
-		Stat{Label: T("quota.field.spend"), Value: fmt.Sprintf("$%.4f", summary.TotalCost)},
-		Stat{Label: "Token", Value: Tf("quota.summary.input-output-total", summary.TotalTokensIn, summary.TotalTokensOut, summary.TotalTokens)},
+		Stat{Label: Msg("quota.field.requests"), Value: Msg("quota.summary.succeeded-failed", summary.TotalCount, summary.CompletedCount, summary.FailedCount)},
+		Stat{Label: Msg("quota.field.success-rate"), Value: Lit(fmt.Sprintf("%.0f%%", summary.SuccessRate))},
+		Stat{Label: Msg("quota.field.spend"), Value: Lit(fmt.Sprintf("$%.4f", summary.TotalCost))},
+		Stat{Label: Lit("Token"), Value: Msg("quota.summary.input-output-total", summary.TotalTokensIn, summary.TotalTokensOut, summary.TotalTokens)},
 	)
 
-	if snap.Summary != "" {
-		snap.Summary = Tf("quota.summary.total-available", snap.Summary, available)
+	if !snap.Summary.Empty() {
+		snap.Summary = Msg("quota.summary.total-available", snap.Summary, available)
 	} else {
-		snap.Summary = Tf("quota.summary.total-available-value", available)
+		snap.Summary = Msg("quota.summary.total-available-value", available)
 	}
 	if available <= 0 && plan.Monthly > 0 {
 		snap.Status = "exceeded"

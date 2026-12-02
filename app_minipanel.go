@@ -76,9 +76,20 @@ func (a *App) refreshQuotas() {
 	_, _ = a.queryAllAndPublish(quotaPollStagger)
 }
 
+// republishSnapshots 用当前语言重新推送缓存快照并刷新迷你面板。
+// 快照里的标签以词条形式保存，序列化时才渲染文案，所以切语言无需重新查询
+// 供应商，界面上的窗口名、套餐名与明细会立刻换成新语言。
+func (a *App) republishSnapshots() {
+	snaps := a.quotaSnapshotList()
+	if a.ctx != nil && len(snaps) > 0 {
+		runtime.EventsEmit(a.ctx, "quota:snapshots", snaps)
+	}
+	platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+}
+
 // refreshQuotasAfterLocaleChange 在语言切换后排队执行一次全量查询：
 // 等正在进行的查询结束后再跑（而不是像 refreshQuotas 那样直接放弃），
-// 保证新语言下的供应商文案与迷你面板最终完成替换。调用方应放在独立 goroutine 中。
+// 保证新语言下的错误提示与迷你面板最终完成替换。调用方应放在独立 goroutine 中。
 func (a *App) refreshQuotasAfterLocaleChange() {
 	if a.quotaSvc == nil {
 		return

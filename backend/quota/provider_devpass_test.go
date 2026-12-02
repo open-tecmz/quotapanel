@@ -37,11 +37,11 @@ func TestDevPassMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "devpass" || snap.Plan != "DevPass Pro" || len(snap.Windows) != 2 {
+	if snap.Provider != "devpass" || snap.Plan.String() != "DevPass Pro" || len(snap.Windows) != 2 {
 		t.Fatalf("DevPass 映射不正确: %+v", snap)
 	}
 	cycle := snap.Windows[0]
-	if cycle.Key != "cycle" || math.Abs(cycle.Percent-25.0/237.0*100) > 1e-9 || cycle.Detail != "$25.00 / $237.00" {
+	if cycle.Key != "cycle" || math.Abs(cycle.Percent-25.0/237.0*100) > 1e-9 || cycle.Detail.String() != "$25.00 / $237.00" {
 		t.Fatalf("周期窗口不正确: %+v", cycle)
 	}
 	weekly := snap.Windows[1]
@@ -51,7 +51,7 @@ func TestDevPassMapping(t *testing.T) {
 	if weekly.ResetAt != formatFlexTime("2026-10-01T12:00:00.000Z") {
 		t.Fatalf("ISO 重置时间解析不正确: %+v", weekly)
 	}
-	if len(snap.Stats) == 0 || snap.Stats[0].Value != "$31.42" {
+	if len(snap.Stats) == 0 || snap.Stats[0].Value.String() != "$31.42" {
 		t.Fatalf("全时段消费统计不正确: %+v", snap.Stats)
 	}
 }

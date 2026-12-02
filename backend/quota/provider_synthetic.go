@@ -87,11 +87,11 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 	if resp.Data != nil {
 		payloads = append(payloads, resp.Data)
 	}
-	snap := &Snapshot{Provider: "synthetic", Plan: syntheticPlan(resp), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "synthetic", Plan: Lit(syntheticPlan(resp)), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 
 	if quota := firstSyntheticQuota(payloads, func(p *syntheticPayload) *syntheticQuota { return p.PlanWeeklyLimit }); quota != nil {
 		if percent, ok := quota.percent(true); ok {
-			snap.Windows = append(snap.Windows, syntheticWindow("weekly", T("quota.window.weekly"), percent, quota))
+			snap.Windows = append(snap.Windows, syntheticWindow("weekly", Msg("quota.window.weekly"), percent, quota))
 		}
 	}
 	if len(snap.Windows) == 0 {
@@ -105,7 +105,7 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 		} {
 			if quota := firstSyntheticQuota(payloads, slot.pick); quota != nil {
 				if percent, ok := quota.percent(false); ok {
-					snap.Windows = append(snap.Windows, syntheticWindow(slot.key, slot.label, percent, quota))
+					snap.Windows = append(snap.Windows, syntheticWindow(slot.key, Lit(slot.label), percent, quota))
 				}
 			}
 		}
@@ -121,7 +121,7 @@ func querySynthetic(qc *QueryContext, base string) (*Snapshot, error) {
 						continue
 					}
 					key, label := syntheticWindowMeta(quota)
-					snap.Windows = append(snap.Windows, syntheticWindow(key, label, percent, quota))
+					snap.Windows = append(snap.Windows, syntheticWindow(key, Lit(label), percent, quota))
 				}
 				if len(snap.Windows) > 0 {
 					break
@@ -176,7 +176,7 @@ func syntheticPlan(resp syntheticPayload) string {
 	return "Synthetic"
 }
 
-func syntheticWindow(key, label string, percent float64, quota *syntheticQuota) Window {
+func syntheticWindow(key string, label Localized, percent float64, quota *syntheticQuota) Window {
 	return Window{
 		Key:     key,
 		Label:   label,

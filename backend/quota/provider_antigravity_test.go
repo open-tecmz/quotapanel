@@ -52,7 +52,7 @@ func TestAntigravityQuotaSummaryMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "antigravity" || snap.Plan != "Pro" || snap.Status != "ok" {
+	if snap.Provider != "antigravity" || snap.Plan.String() != "Pro" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 4 {

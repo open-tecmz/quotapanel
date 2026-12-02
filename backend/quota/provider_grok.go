@@ -33,5 +33,5 @@ func (grokProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		return nil, fmt.Errorf("%s", T("error.grok.returned-no-subscription-period"))
 	}
 	status := normalizeStatus("", resp.Config.CreditUsagePercent)
-	return &Snapshot{Provider: "grok", Plan: "Grok CLI", Status: status, Windows: []Window{{Key: "period", Label: T("quota.window.current-period"), Percent: resp.Config.CreditUsagePercent, Status: status, ResetAt: formatISODisplay(resp.Config.CurrentPeriod.End)}}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}, nil
+	return &Snapshot{Provider: "grok", Plan: Lit("Grok CLI"), Status: status, Windows: []Window{{Key: "period", Label: Msg("quota.window.current-period"), Percent: resp.Config.CreditUsagePercent, Status: status, ResetAt: formatISODisplay(resp.Config.CurrentPeriod.End)}}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}, nil
 }

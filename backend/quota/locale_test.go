@@ -65,7 +65,7 @@ func TestProviderLabelsAndErrorsFollowLocale(t *testing.T) {
 	t.Cleanup(func() { SetLocale("zh") })
 
 	SetLocale("zh")
-	if _, label, _ := clinePassWindow("five_hour"); label != "5 小时" {
+	if _, label, _ := clinePassWindow("five_hour"); label.String() != "5 小时" {
 		t.Fatalf("中文窗口标签错误: %q", label)
 	}
 	if got := ErrLoginExpired.Error(); got != "登录已过期，请重新登录" {
@@ -73,7 +73,7 @@ func TestProviderLabelsAndErrorsFollowLocale(t *testing.T) {
 	}
 
 	SetLocale("en")
-	if _, label, _ := clinePassWindow("five_hour"); label != "5h" {
+	if _, label, _ := clinePassWindow("five_hour"); label.String() != "5h" {
 		t.Fatalf("英文窗口标签错误: %q", label)
 	}
 	if got := ErrLoginExpired.Error(); got != "Sign-in expired; please sign in again" {
@@ -81,7 +81,7 @@ func TestProviderLabelsAndErrorsFollowLocale(t *testing.T) {
 	}
 
 	SetLocale("ru")
-	if _, label, _ := clinePassWindow("five_hour"); label != "5 ч" {
+	if _, label, _ := clinePassWindow("five_hour"); label.String() != "5 ч" {
 		t.Fatalf("俄语窗口标签错误: %q", label)
 	}
 	if got := ErrLoginExpired.Error(); got != "Сессия истекла; войдите снова" {

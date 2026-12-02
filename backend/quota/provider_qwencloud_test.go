@@ -83,22 +83,22 @@ func TestQwenCloudUsageAndTotals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "qwen-cloud" || snap.Plan != "Standard" || snap.Status != "ok" {
+	if snap.Provider != "qwen-cloud" || snap.Plan.String() != "Standard" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 3 {
 		t.Fatalf("应有三个窗口: %+v", snap.Windows)
 	}
-	if snap.Windows[0].Percent != 3 || snap.Windows[0].Detail != "150 / 5000 credits used" {
+	if snap.Windows[0].Percent != 3 || snap.Windows[0].Detail.String() != "150 / 5000 credits used" {
 		t.Fatalf("5 小时窗口不正确: %+v", snap.Windows[0])
 	}
 	if snap.Windows[0].ResetAt != formatFlexTime("1700003600000") {
 		t.Fatalf("毫秒重置时间不正确: %s", snap.Windows[0].ResetAt)
 	}
-	if snap.Windows[1].Percent != 1 || snap.Windows[1].Detail != "500 / 50000 credits used" {
+	if snap.Windows[1].Percent != 1 || snap.Windows[1].Detail.String() != "500 / 50000 credits used" {
 		t.Fatalf("每周窗口不正确: %+v", snap.Windows[1])
 	}
-	if snap.Windows[2].Percent != 50 || snap.Windows[2].Detail != "50000 / 100000 credits used" {
+	if snap.Windows[2].Percent != 50 || snap.Windows[2].Detail.String() != "50000 / 100000 credits used" {
 		t.Fatalf("月度窗口不正确: %+v", snap.Windows[2])
 	}
 }

@@ -148,7 +148,7 @@ func alibabaCodingFetch(qc *QueryContext, key string, region alibabaCodingRegion
 	}
 	snap := &Snapshot{
 		Provider:  "alibaba-coding",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    "ok",
 		Windows:   windows,
 		Balances:  []Stat{},
@@ -272,10 +272,10 @@ func alibabaCodingWindows(quota map[string]interface{}) []Window {
 		percent := percentFromUsed(used, total)
 		windows = append(windows, Window{
 			Key:     spec.key,
-			Label:   spec.label,
+			Label:   Lit(spec.label),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
-			Detail:  fmt.Sprintf("%.0f / %.0f", used, total),
+			Detail:  Lit(fmt.Sprintf("%.0f / %.0f", used, total)),
 			ResetAt: formatFlexTime(alibabaCodingTimeText(alibabaCodingField(quota, spec.resetKeys...))),
 		})
 	}

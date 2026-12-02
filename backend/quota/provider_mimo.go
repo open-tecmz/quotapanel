@@ -49,9 +49,9 @@ func (mimoProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := browserFetch(qc, mimoPlatformURL, script, &page); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "mimo", Plan: page.PlanName, Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	if snap.Plan == "" {
-		snap.Plan = "Token Plan"
+	snap := &Snapshot{Provider: "mimo", Plan: Lit(page.PlanName), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	if snap.Plan.Empty() {
+		snap.Plan = Lit("Token Plan")
 	}
 
 	if page.Limit != "" || page.Used != "" {
@@ -72,20 +72,20 @@ func (mimoProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		}
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "plan",
-			Label:   T("quota.window.plan-usage"),
+			Label:   Msg("quota.window.plan-usage"),
 			Percent: percent,
 			Status:  status,
-			Detail:  humanizeTokens(parseAmount(page.Used)) + " / " + humanizeTokens(parseAmount(page.Limit)),
+			Detail:  Lit(humanizeTokens(parseAmount(page.Used)) + " / " + humanizeTokens(parseAmount(page.Limit))),
 			ResetAt: page.ExpiresAt,
 		})
 	}
 
 	if page.TokenTotal != "" {
 		n := parseAmount(strings.TrimSuffix(strings.TrimSpace(page.TokenTotal), " Tokens"))
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.total-token-usage"), Value: humanizeTokens(n) + " Tokens"})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.total-token-usage"), Value: Lit(humanizeTokens(n) + " Tokens")})
 	}
 	if page.RequestCount != "" {
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.request-count"), Value: page.RequestCount, Muted: true})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.request-count"), Value: Lit(page.RequestCount), Muted: true})
 	}
 	if len(snap.Windows) == 0 && len(snap.Stats) == 0 {
 		return nil, fmt.Errorf("%s", T("error.mimo.found-no-plan-data-make"))

@@ -77,7 +77,7 @@ func queryChutes(qc *QueryContext, base string) (*Snapshot, error) {
 	}
 	snap := &Snapshot{
 		Provider:  "chutes",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    "ok",
 		Windows:   windows,
 		Balances:  []Stat{},
@@ -262,10 +262,10 @@ func chutesFallbackWindow(quota map[string]interface{}) (Window, bool) {
 	}
 	return Window{
 		Key:     key,
-		Label:   label,
+		Label:   Lit(label),
 		Percent: parsed.percent,
 		Status:  normalizeStatus("", parsed.percent),
-		Detail:  chutesDetail(parsed, unit),
+		Detail:  Lit(chutesDetail(parsed, unit)),
 		ResetAt: formatFlexTime(parsed.reset),
 	}, true
 }
@@ -298,10 +298,10 @@ func chutesQuotaWindow(object map[string]interface{}, key, label, defaultUnit, f
 	}
 	return Window{
 		Key:     key,
-		Label:   label,
+		Label:   Lit(label),
 		Percent: parsed.percent,
 		Status:  normalizeStatus("", parsed.percent),
-		Detail:  chutesDetail(parsed, unit),
+		Detail:  Lit(chutesDetail(parsed, unit)),
 		ResetAt: formatFlexTime(reset),
 	}, true
 }

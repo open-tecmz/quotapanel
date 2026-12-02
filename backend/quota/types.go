@@ -55,19 +55,19 @@ type AccountView struct {
 
 // Window 表示一个用量窗口（滚动 / 每周 / 月度等）。
 type Window struct {
-	Key     string  `json:"key"`
-	Label   string  `json:"label"`
-	Percent float64 `json:"percent"`
-	Status  string  `json:"status"` // ok | warning | exceeded | rate-limited
-	Detail  string  `json:"detail"` // 例如 "$1.16 / $14.00"
-	ResetAt string  `json:"resetAt"`
+	Key     string    `json:"key"`
+	Label   Localized `json:"label"`
+	Percent float64   `json:"percent"`
+	Status  string    `json:"status"` // ok | warning | exceeded | rate-limited
+	Detail  Localized `json:"detail"` // 例如 "$1.16 / $14.00"
+	ResetAt string    `json:"resetAt"`
 }
 
 // Stat 表示一条键值展示项（额度余额 / 用量汇总等）。
 type Stat struct {
-	Label string `json:"label"`
-	Value string `json:"value"`
-	Muted bool   `json:"muted"`
+	Label Localized `json:"label"`
+	Value Localized `json:"value"`
+	Muted bool      `json:"muted"`
 }
 
 // Snapshot 是各 provider 归一化后的额度快照，前端按统一结构渲染。
@@ -75,12 +75,12 @@ type Snapshot struct {
 	AccountID   uint      `json:"accountId"`
 	Provider    string    `json:"provider"`
 	AccountName string    `json:"accountName"`
-	Plan        string    `json:"plan"`
+	Plan        Localized `json:"plan"`
 	Status      string    `json:"status"`
 	Windows     []Window  `json:"windows"`
 	Balances    []Stat    `json:"balances"`
 	Stats       []Stat    `json:"stats"`
-	Summary     string    `json:"summary"`
+	Summary     Localized `json:"summary"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	Error       string    `json:"error,omitempty"`
 	// Stale 表示本次查询失败、展示的是上次成功的数据。

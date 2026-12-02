@@ -67,25 +67,25 @@ func TestOpenDesignSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Plan != "Go" || snap.Status != "ok" {
+	if snap.Plan.String() != "Go" || snap.Status != "ok" {
 		t.Fatalf("套餐或状态不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 2 {
 		t.Fatalf("窗口数量 %d，期望 2: %+v", len(snap.Windows), snap.Windows)
 	}
-	if snap.Windows[0].Key != "five-hour" || snap.Windows[0].Percent != 50 || snap.Windows[0].Detail != "$0.50 / $1.00" {
+	if snap.Windows[0].Key != "five-hour" || snap.Windows[0].Percent != 50 || snap.Windows[0].Detail.String() != "$0.50 / $1.00" {
 		t.Fatalf("5 小时窗口映射不正确: %+v", snap.Windows[0])
 	}
 	if snap.Windows[1].Key != "weekly" || snap.Windows[1].Percent != 30 || snap.Windows[1].ResetAt == "-" {
 		t.Fatalf("每周窗口映射不正确: %+v", snap.Windows[1])
 	}
-	if len(snap.Balances) != 1 || snap.Balances[0].Value != "$1.50" {
+	if len(snap.Balances) != 1 || snap.Balances[0].Value.String() != "$1.50" {
 		t.Fatalf("钱包余额映射不正确: %+v", snap.Balances)
 	}
-	if len(snap.Stats) != 1 || snap.Stats[0].Value != "Design / Coding Plan 额度" {
+	if len(snap.Stats) != 1 || snap.Stats[0].Value.String() != "Design / Coding Plan 额度" {
 		t.Fatalf("扣费来源映射不正确: %+v", snap.Stats)
 	}
-	if !strings.Contains(snap.Summary, "充足") {
+	if !strings.Contains(snap.Summary.String(), "充足") {
 		t.Fatalf("摘要不正确: %s", snap.Summary)
 	}
 }
@@ -111,10 +111,10 @@ func TestOpenDesignWalletFallback(t *testing.T) {
 	if len(snap.Windows) != 0 {
 		t.Fatalf("无生效套餐时不应有窗口: %+v", snap.Windows)
 	}
-	if len(snap.Balances) != 1 || snap.Balances[0].Value != "$2.00" {
+	if len(snap.Balances) != 1 || snap.Balances[0].Value.String() != "$2.00" {
 		t.Fatalf("钱包查询失败时应回退 preflight 余额: %+v", snap.Balances)
 	}
-	if !strings.Contains(snap.Summary, "没有生效") {
+	if !strings.Contains(snap.Summary.String(), "没有生效") {
 		t.Fatalf("摘要不正确: %s", snap.Summary)
 	}
 }
@@ -144,11 +144,11 @@ func TestOpenDesignWorkspaceDiscovery(t *testing.T) {
 	if len(paths) == 0 || paths[0] != "/workspaces/current" {
 		t.Fatalf("应先读取当前工作区: %v", paths)
 	}
-	if snap.Plan != "Go Plus" || len(snap.Windows) != 1 || snap.Windows[0].Percent != 10 {
+	if snap.Plan.String() != "Go Plus" || len(snap.Windows) != 1 || snap.Windows[0].Percent != 10 {
 		t.Fatalf("自动工作区下的映射不正确: %+v", snap)
 	}
 	// 没有换算比例时退回 credits 文案。
-	if snap.Windows[0].Detail != "100 / 1,000 credits" {
+	if snap.Windows[0].Detail.String() != "100 / 1,000 credits" {
 		t.Fatalf("credits 文案不正确: %s", snap.Windows[0].Detail)
 	}
 }

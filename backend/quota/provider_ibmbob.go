@@ -187,11 +187,11 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 			if instanceName != "" && instanceName != teamName {
 				label = instanceName + " · " + teamName
 			}
-			value := ibmBobAmount(used) + T("quota.field.bobcoins-used")
+			value := Lit(ibmBobAmount(used)).With(Msg("quota.field.bobcoins-used"))
 			if hasLimit {
-				value = ibmBobAmount(used) + " / " + ibmBobAmount(limit) + " Bobcoins"
+				value = Lit(ibmBobAmount(used) + " / " + ibmBobAmount(limit) + " Bobcoins")
 			}
-			stats = append(stats, Stat{Label: label, Value: value})
+			stats = append(stats, Stat{Label: Lit(label), Value: value})
 		}
 	}
 	if teamCount == 0 {
@@ -199,10 +199,10 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 	}
 
 	percent := 0.0
-	detail := ibmBobAmount(totalUsed) + T("quota.field.bobcoins-used")
+	detail := Lit(ibmBobAmount(totalUsed)).With(Msg("quota.field.bobcoins-used"))
 	if allLimits && limitSum > 0 {
 		percent = percentFromUsed(totalUsed, limitSum)
-		detail = ibmBobAmount(totalUsed) + " / " + ibmBobAmount(limitSum) + " Bobcoins"
+		detail = Lit(ibmBobAmount(totalUsed) + " / " + ibmBobAmount(limitSum) + " Bobcoins")
 	}
 
 	plan := "IBM Bob"
@@ -217,7 +217,7 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 
 	windows := []Window{{
 		Key:     "monthly",
-		Label:   T("quota.window.monthly-bobcoins"),
+		Label:   Msg("quota.window.monthly-bobcoins"),
 		Percent: percent,
 		Status:  normalizeStatus("", percent),
 		Detail:  detail,
@@ -225,7 +225,7 @@ func queryIBMBob(qc *QueryContext, opts ibmBobOptions) (*Snapshot, error) {
 	}}
 	return &Snapshot{
 		Provider:  "ibmbob",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    windows[0].Status,
 		Windows:   windows,
 		Balances:  []Stat{},

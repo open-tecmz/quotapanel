@@ -33,7 +33,7 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := httpGetJSON("https://api.z.ai/api/monitor/usage/quota/limit", map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}, &resp); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "zai", Plan: "GLM Coding Plan", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "zai", Plan: Lit("GLM Coding Plan"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	for _, v := range resp.Data.Limits {
 		kind := v.Type
 		if kind == "" {
@@ -72,7 +72,7 @@ func (zaiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		} else if status == "warning" && snap.Status == "ok" {
 			snap.Status = "warning"
 		}
-		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: detail, ResetAt: formatEpochMillis(v.NextResetTime)})
+		snap.Windows = append(snap.Windows, Window{Key: key, Label: Lit(label), Percent: percent, Status: status, Detail: Lit(detail), ResetAt: formatEpochMillis(v.NextResetTime)})
 	}
 	if len(snap.Windows) == 0 {
 		return nil, fmt.Errorf("%s", T("error.zai.z-ai-returned-no-coding-plan"))

@@ -58,13 +58,13 @@ func TestWarpMapping(t *testing.T) {
 		t.Fatalf("Warp 映射不正确: %+v", snap)
 	}
 	w := snap.Windows[0]
-	if w.Key != "monthly" || math.Abs(w.Percent-5.0/1500.0*100) > 1e-9 || w.Detail != "5 / 1500" {
+	if w.Key != "monthly" || math.Abs(w.Percent-5.0/1500.0*100) > 1e-9 || w.Detail.String() != "5 / 1500" {
 		t.Fatalf("请求额度窗口不正确: %+v", w)
 	}
 	if w.ResetAt != formatFlexTime("2026-02-28T19:16:33.462988Z") {
 		t.Fatalf("ISO 重置时间解析不正确: %+v", w)
 	}
-	if len(snap.Stats) != 1 || snap.Stats[0].Value != "剩余 15 / 35" {
+	if len(snap.Stats) != 1 || snap.Stats[0].Value.String() != "剩余 15 / 35" {
 		t.Fatalf("赠送额度统计不正确: %+v", snap.Stats)
 	}
 }

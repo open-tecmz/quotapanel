@@ -61,14 +61,14 @@ func TestIBMBobAggregatesTeams(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "ibmbob" || snap.Plan != "Enterprise, Pro+" || snap.Status != "ok" {
+	if snap.Provider != "ibmbob" || snap.Plan.String() != "Enterprise, Pro+" || snap.Status != "ok" {
 		t.Fatalf("快照概览不正确: %+v", snap)
 	}
 	if len(snap.Windows) != 1 {
 		t.Fatalf("应有一个月度窗口: %+v", snap.Windows)
 	}
 	window := snap.Windows[0]
-	if window.Key != "monthly" || window.Percent != 17.5 || window.Detail != "35 / 200 Bobcoins" {
+	if window.Key != "monthly" || window.Percent != 17.5 || window.Detail.String() != "35 / 200 Bobcoins" {
 		t.Fatalf("月度窗口不正确: %+v", window)
 	}
 	if window.ResetAt != formatFlexTime("2026-08-01T00:00:00Z") {
@@ -77,10 +77,10 @@ func TestIBMBobAggregatesTeams(t *testing.T) {
 	if len(snap.Stats) != 2 {
 		t.Fatalf("应有两条 team 统计: %+v", snap.Stats)
 	}
-	if snap.Stats[0].Label != "Personal · Solo" || snap.Stats[0].Value != "10 / 40 Bobcoins" {
+	if snap.Stats[0].Label.String() != "Personal · Solo" || snap.Stats[0].Value.String() != "10 / 40 Bobcoins" {
 		t.Fatalf("team-one 统计不正确: %+v", snap.Stats[0])
 	}
-	if snap.Stats[1].Label != "Work · Platform" || snap.Stats[1].Value != "25 / 160 Bobcoins" {
+	if snap.Stats[1].Label.String() != "Work · Platform" || snap.Stats[1].Value.String() != "25 / 160 Bobcoins" {
 		t.Fatalf("team-two 统计不正确: %+v", snap.Stats[1])
 	}
 }
@@ -153,7 +153,7 @@ func TestIBMBobMissingLimitShowsUsageOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Windows[0].Percent != 0 || snap.Windows[0].Detail != "5 Bobcoins 已用" {
+	if snap.Windows[0].Percent != 0 || snap.Windows[0].Detail.String() != "5 Bobcoins 已用" {
 		t.Fatalf("缺 limit 时应只展示用量: %+v", snap.Windows[0])
 	}
 }

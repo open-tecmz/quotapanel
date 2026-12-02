@@ -83,7 +83,7 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 
 	snap := &Snapshot{
 		Provider:  "codebuff",
-		Plan:      "Codebuff",
+		Plan:      Lit("Codebuff"),
 		Status:    "ok",
 		Windows:   []Window{},
 		Balances:  []Stat{},
@@ -93,21 +93,21 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 	percent := percentFromUsed(float64(*used), float64(*quota))
 	snap.Windows = append(snap.Windows, Window{
 		Key:     "credits",
-		Label:   T("quota.window.credits"),
+		Label:   Msg("quota.window.credits"),
 		Percent: percent,
 		Status:  normalizeStatus("", percent),
-		Detail:  fmt.Sprintf("%.0f / %.0f", float64(*used), float64(*quota)),
+		Detail:  Lit(fmt.Sprintf("%.0f / %.0f", float64(*used), float64(*quota))),
 		ResetAt: formatFlexTime(string(usage.NextQuotaReset)),
 	})
 	if remaining != nil {
-		snap.Balances = append(snap.Balances, Stat{Label: T("quota.field.credits-remaining"), Value: fmt.Sprintf("%.0f", float64(*remaining))})
+		snap.Balances = append(snap.Balances, Stat{Label: Msg("quota.field.credits-remaining"), Value: Lit(fmt.Sprintf("%.0f", float64(*remaining)))})
 	}
 
 	// 纯 API Key 通常拿不到周额度，失败时静默忽略，只影响是否多一个窗口。
 	var sub codebuffSubscriptionResponse
 	if err := httpGetJSON(base+"/api/user/subscription", headers, &sub); err == nil {
 		if plan := firstString(sub.Subscription.DisplayName, sub.Subscription.Tier, sub.DisplayName, sub.Tier); plan != "" {
-			snap.Plan = plan
+			snap.Plan = Lit(plan)
 		}
 		weeklyUsed := firstFlex(sub.RateLimit.WeeklyUsed, sub.RateLimit.Used)
 		weeklyLimit := firstFlex(sub.RateLimit.WeeklyLimit, sub.RateLimit.Limit)
@@ -115,10 +115,10 @@ func queryCodebuff(qc *QueryContext, base string) (*Snapshot, error) {
 			weeklyPercent := percentFromUsed(float64(*weeklyUsed), float64(*weeklyLimit))
 			snap.Windows = append(snap.Windows, Window{
 				Key:     "weekly",
-				Label:   T("quota.window.weekly"),
+				Label:   Msg("quota.window.weekly"),
 				Percent: weeklyPercent,
 				Status:  normalizeStatus("", weeklyPercent),
-				Detail:  fmt.Sprintf("%.0f / %.0f", float64(*weeklyUsed), float64(*weeklyLimit)),
+				Detail:  Lit(fmt.Sprintf("%.0f / %.0f", float64(*weeklyUsed), float64(*weeklyLimit))),
 				ResetAt: formatFlexTime(string(sub.RateLimit.WeeklyResetsAt)),
 			})
 		}

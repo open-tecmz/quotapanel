@@ -65,8 +65,11 @@ func (p claudeWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := browserFetch(qc, p.LoginURL(), script, &body); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "claude-web", Plan: T("provider.claude-web.name"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
-	for _, field := range []struct{ Key, Label string }{{"five_hour", T("quota.window.5h")}, {"seven_day", T("quota.window.weekly")}, {"seven_day_opus", T("quota.window.opus-weekly")}, {"seven_day_sonnet", T("quota.window.sonnet-weekly")}} {
+	snap := &Snapshot{Provider: "claude-web", Plan: Msg("provider.claude-web.name"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	for _, field := range []struct {
+		Key   string
+		Label Localized
+	}{{"five_hour", Msg("quota.window.5h")}, {"seven_day", Msg("quota.window.weekly")}, {"seven_day_opus", Msg("quota.window.opus-weekly")}, {"seven_day_sonnet", Msg("quota.window.sonnet-weekly")}} {
 		var v struct {
 			Utilization float64 `json:"utilization"`
 			ResetsAt    string  `json:"resets_at"`
@@ -110,14 +113,14 @@ func (p codexWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := browserFetch(qc, p.LoginURL(), script, &body); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "codex-web", Plan: strings.ToUpper(body.Plan), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "codex-web", Plan: Lit(strings.ToUpper(body.Plan)), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	for i, v := range []*codexWindow{body.RateLimit.Primary, body.RateLimit.Secondary} {
 		if v == nil {
 			continue
 		}
-		key, label := "five-hour", T("quota.window.5h")
+		key, label := "five-hour", Msg("quota.window.5h")
 		if i == 1 {
-			key, label = "weekly", T("quota.window.weekly")
+			key, label = "weekly", Msg("quota.window.weekly")
 		}
 		status := normalizeStatus("", v.UsedPercent)
 		if status == "exceeded" {
@@ -155,14 +158,14 @@ func (p cursorWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if err := browserFetch(qc, p.LoginURL(), script, &body); err != nil {
 		return nil, err
 	}
-	snap := &Snapshot{Provider: "cursor-web", Plan: T("quota.plan.cursor-subscription"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "cursor-web", Plan: Msg("quota.plan.cursor-subscription"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	if plan, ok := body["planUsage"].(map[string]any); ok {
 		if percent, ok := plan["totalPercentUsed"].(float64); ok {
 			percent = max(0, min(100, percent))
 			status := normalizeStatus("", percent)
 			snap.Status = status
 			reset, _ := body["billingCycleEnd"].(string)
-			snap.Windows = append(snap.Windows, Window{Key: "period", Label: T("quota.window.current-period"), Percent: percent, Status: status, ResetAt: formatISODisplay(reset)})
+			snap.Windows = append(snap.Windows, Window{Key: "period", Label: Msg("quota.window.current-period"), Percent: percent, Status: status, ResetAt: formatISODisplay(reset)})
 		}
 	}
 	if len(snap.Windows) == 0 {
@@ -173,7 +176,7 @@ func (p cursorWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
 					status := normalizeStatus("", percent)
 					snap.Status = status
 					reset, _ := body["billingCycleEnd"].(string)
-					snap.Windows = append(snap.Windows, Window{Key: "period", Label: T("quota.window.current-period"), Percent: percent, Status: status, ResetAt: formatISODisplay(reset)})
+					snap.Windows = append(snap.Windows, Window{Key: "period", Label: Msg("quota.window.current-period"), Percent: percent, Status: status, ResetAt: formatISODisplay(reset)})
 				}
 			}
 		}

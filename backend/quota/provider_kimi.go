@@ -34,5 +34,5 @@ func (kimiProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	if resp.Data.Available <= 0 {
 		status = "exceeded"
 	}
-	return &Snapshot{Provider: "kimi", Plan: T("quota.plan.api-balance"), Status: status, Windows: []Window{}, Balances: []Stat{{Label: T("quota.field.available-balance"), Value: fmt.Sprintf("¥%.2f", resp.Data.Available)}}, Stats: []Stat{{Label: T("quota.field.voucher"), Value: fmt.Sprintf("¥%.2f", resp.Data.Voucher)}, {Label: T("quota.field.cash"), Value: fmt.Sprintf("¥%.2f", resp.Data.Cash)}}, UpdatedAt: now()}, nil
+	return &Snapshot{Provider: "kimi", Plan: Msg("quota.plan.api-balance"), Status: status, Windows: []Window{}, Balances: []Stat{{Label: Msg("quota.field.available-balance"), Value: Lit(fmt.Sprintf("¥%.2f", resp.Data.Available))}}, Stats: []Stat{{Label: Msg("quota.field.voucher"), Value: Lit(fmt.Sprintf("¥%.2f", resp.Data.Voucher))}, {Label: Msg("quota.field.cash"), Value: Lit(fmt.Sprintf("¥%.2f", resp.Data.Cash))}}, UpdatedAt: now()}, nil
 }

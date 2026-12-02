@@ -155,8 +155,8 @@ func miniPanelItemViewFor(acc AccountView, snap *Snapshot, tx miniTexts) miniPan
 	item.Stale = snap.Stale
 	item.StaleText = tx.Stale
 	item.Error = snap.Error
-	item.Plan = snap.Plan
-	item.HasData = snap.Plan != "" || len(snap.Windows) > 0 || len(snap.Balances) > 0 || len(snap.Stats) > 0
+	item.Plan = snap.Plan.String()
+	item.HasData = !snap.Plan.Empty() || len(snap.Windows) > 0 || len(snap.Balances) > 0 || len(snap.Stats) > 0
 
 	if len(snap.Windows) > 0 {
 		for _, w := range snap.Windows[:min(miniMaxWindows, len(snap.Windows))] {
@@ -172,7 +172,7 @@ func miniPanelItemViewFor(acc AccountView, snap *Snapshot, tx miniTexts) miniPan
 	rows = append(rows, snap.Balances...)
 	rows = append(rows, snap.Stats...)
 	for _, s := range rows[:min(miniMaxWindows, len(rows))] {
-		item.Stats = append(item.Stats, miniPanelStatView{Label: s.Label, Value: s.Value, Muted: s.Muted})
+		item.Stats = append(item.Stats, miniPanelStatView{Label: s.Label.String(), Value: s.Value.String(), Muted: s.Muted})
 	}
 	if extra := len(rows) - miniMaxWindows; extra > 0 {
 		item.More = fmt.Sprintf(tx.More, extra)
@@ -197,12 +197,12 @@ func miniWindowViewFor(w Window) miniPanelWindowView {
 	if percent > 100 {
 		percent = 100
 	}
-	value := w.Detail
+	value := w.Detail.String()
 	if value == "" {
 		value = fmt.Sprintf("%.0f%%", w.Percent)
 	}
 	return miniPanelWindowView{
-		Label: w.Label,
+		Label: w.Label.String(),
 		Width: strconv.FormatFloat(percent, 'f', 1, 64),
 		Class: miniProgressClass(w.Status),
 		Value: value,
@@ -260,7 +260,7 @@ func MiniPanelHeight(accounts []AccountView, snaps map[uint]*Snapshot) int {
 		if snap == nil {
 			continue
 		}
-		if snap.Plan != "" {
+		if !snap.Plan.Empty() {
 			height += 18
 		}
 		if snap.Error != "" {

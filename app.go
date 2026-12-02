@@ -927,8 +927,11 @@ func (a *App) callCommon(name string, decode func(interface{}) error) (interface
 		err := a.store.Save(a.config)
 		quota.SetLocale(p.Locale)
 		a.updateStatusBarMenu()
-		// 用新语言重新查询一次额度，让卡片与详情里的供应商文案同步切换；
-		// 排队执行，等当前查询结束后再跑，避免语言切换恰好撞上轮询时被丢弃。
+		// 先用新语言重新推送缓存快照：快照里的标签以词条保存，序列化时才渲染，
+		// 所以窗口名、套餐名、明细会立刻切换，不必等供应商重新查询。
+		a.republishSnapshots()
+		// 再排队做一次全量查询，把错误提示这类查询期文案也换成新语言；
+		// 排在当前查询之后执行，避免语言切换恰好撞上轮询时被丢弃。
 		// 失败时沿用已有的过期数据保留逻辑，不会清空上次结果。
 		go a.refreshQuotasAfterLocaleChange()
 		return nil, err, true

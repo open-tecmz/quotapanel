@@ -86,18 +86,19 @@ func queryMiniMaxAt(endpoint, key string) (*Snapshot, error) {
 	if resp.BaseResp.StatusCode != 0 {
 		return nil, &minimaxAPIError{Code: resp.BaseResp.StatusCode, Message: resp.BaseResp.StatusMsg}
 	}
-	snap := &Snapshot{Provider: "minimax", Plan: "Token Plan", Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
+	snap := &Snapshot{Provider: "minimax", Plan: Lit("Token Plan"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
 	for _, model := range resp.Models {
 		if model.Name != "general" {
 			continue
 		}
 		for _, window := range []struct {
-			key, label string
-			remaining  float64
-			allowance  float64
-			state      int
-			end        int64
-		}{{"session", T("quota.window.rolling"), model.IntervalRemaining, 100, model.IntervalStatus, model.EndTime}, {"weekly", T("quota.window.weekly"), model.WeeklyRemaining, weeklyAllowance(model.WeeklyBoost), model.WeeklyStatus, model.WeeklyEndTime}} {
+			key       string
+			label     Localized
+			remaining float64
+			allowance float64
+			state     int
+			end       int64
+		}{{"session", Msg("quota.window.rolling"), model.IntervalRemaining, 100, model.IntervalStatus, model.EndTime}, {"weekly", Msg("quota.window.weekly"), model.WeeklyRemaining, weeklyAllowance(model.WeeklyBoost), model.WeeklyStatus, model.WeeklyEndTime}} {
 			percent := (window.allowance - window.remaining) / window.allowance * 100
 			if window.state == 3 {
 				percent = 0
@@ -112,7 +113,7 @@ func queryMiniMaxAt(endpoint, key string) (*Snapshot, error) {
 			}
 			label := window.label
 			if window.state == 3 {
-				label += T("quota.field.unlimited-paren")
+				label = label.With(Msg("quota.field.unlimited-paren"))
 			}
 			snap.Windows = append(snap.Windows, Window{Key: window.key, Label: label, Percent: percent, Status: status, ResetAt: formatEpochMillis(window.end)})
 		}

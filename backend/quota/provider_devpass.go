@@ -79,15 +79,15 @@ func queryDevPass(qc *QueryContext, base string) (*Snapshot, error) {
 
 	snap := &Snapshot{
 		Provider:  "devpass",
-		Plan:      devPassPlanLabel(plan),
+		Plan:      Lit(devPassPlanLabel(plan)),
 		Status:    "ok",
 		Windows:   []Window{},
 		Balances:  []Stat{},
-		Stats:     []Stat{{Label: T("quota.field.all-time-spend"), Value: fmt.Sprintf("$%.2f", usage)}},
+		Stats:     []Stat{{Label: Msg("quota.field.all-time-spend"), Value: Lit(fmt.Sprintf("$%.2f", usage))}},
 		UpdatedAt: now(),
 	}
 	if resp.Data.Limit != nil {
-		snap.Stats = append(snap.Stats, Stat{Label: T("quota.field.key-spend-limit"), Value: fmt.Sprintf("$%.2f", keyLimit)})
+		snap.Stats = append(snap.Stats, Stat{Label: Msg("quota.field.key-spend-limit"), Value: Lit(fmt.Sprintf("$%.2f", keyLimit))})
 	}
 	if plan == "none" {
 		return snap, nil
@@ -118,20 +118,20 @@ func queryDevPass(qc *QueryContext, base string) (*Snapshot, error) {
 		percent := percentFromUsed(used, limit)
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "cycle",
-			Label:   T("quota.window.cycle-quota"),
+			Label:   Msg("quota.window.cycle-quota"),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
-			Detail:  fmt.Sprintf("$%.2f / $%.2f", used, limit),
+			Detail:  Lit(fmt.Sprintf("$%.2f / $%.2f", used, limit)),
 		})
 	}
 	if weeklyLimit > 0 {
 		percent := percentFromUsed(weeklyUsed, weeklyLimit)
 		snap.Windows = append(snap.Windows, Window{
 			Key:     "weekly",
-			Label:   T("quota.window.weekly-premium"),
+			Label:   Msg("quota.window.weekly-premium"),
 			Percent: percent,
 			Status:  normalizeStatus("", percent),
-			Detail:  fmt.Sprintf("$%.2f / $%.2f", weeklyUsed, weeklyLimit),
+			Detail:  Lit(fmt.Sprintf("$%.2f / $%.2f", weeklyUsed, weeklyLimit)),
 			ResetAt: formatFlexTime(resp.Data.DevPlanPremiumWeekResets),
 		})
 	}
@@ -139,8 +139,8 @@ func queryDevPass(qc *QueryContext, base string) (*Snapshot, error) {
 		return nil, fmt.Errorf("%s", T("error.devpass.returned-no-quota-windows"))
 	}
 	snap.Stats = append(snap.Stats,
-		Stat{Label: T("quota.field.cycle-remaining"), Value: fmt.Sprintf("$%.2f", remaining)},
-		Stat{Label: T("quota.field.weekly-premium-used"), Value: fmt.Sprintf("$%.2f / $%.2f", weeklyUsed, weeklyLimit)},
+		Stat{Label: Msg("quota.field.cycle-remaining"), Value: Lit(fmt.Sprintf("$%.2f", remaining))},
+		Stat{Label: Msg("quota.field.weekly-premium-used"), Value: Lit(fmt.Sprintf("$%.2f / $%.2f", weeklyUsed, weeklyLimit))},
 	)
 	for _, window := range snap.Windows {
 		if window.Status == "exceeded" {

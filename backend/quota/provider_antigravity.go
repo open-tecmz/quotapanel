@@ -471,7 +471,7 @@ func antigravityParseQuotaSummary(raw []byte) ([]Window, bool, error) {
 		if !ok {
 			continue
 		}
-		windows = append(windows, antigravityFractionWindow(spec.key, spec.label, value.remaining, value.resetAt))
+		windows = append(windows, antigravityFractionWindow(spec.key, Lit(spec.label), value.remaining, value.resetAt))
 	}
 	return windows, count > 0 && allFull, nil
 }
@@ -633,15 +633,15 @@ func antigravityLegacyWindows(models []antigravityModelQuota) []Window {
 	}
 	windows := make([]Window, 0, 2)
 	if gemini != nil {
-		windows = append(windows, antigravityFractionWindow("gemini-session", T("quota.window.gemini-5h"), gemini.Remaining, gemini.ResetAt))
+		windows = append(windows, antigravityFractionWindow("gemini-session", Msg("quota.window.gemini-5h"), gemini.Remaining, gemini.ResetAt))
 	}
 	if claude != nil {
-		windows = append(windows, antigravityFractionWindow("claude-session", T("quota.window.claude-5h"), claude.Remaining, claude.ResetAt))
+		windows = append(windows, antigravityFractionWindow("claude-session", Msg("quota.window.claude-5h"), claude.Remaining, claude.ResetAt))
 	}
 	return windows
 }
 
-func antigravityFractionWindow(key, label string, remaining float64, resetAt string) Window {
+func antigravityFractionWindow(key string, label Localized, remaining float64, resetAt string) Window {
 	percent := clampPercent(math.Round((1 - antigravityClampFraction(remaining)) * 100))
 	return Window{
 		Key:     key,
@@ -658,7 +658,7 @@ func antigravityBuildSnapshot(plan string, windows []Window, updatedAt time.Time
 	}
 	snap := &Snapshot{
 		Provider:  "antigravity",
-		Plan:      plan,
+		Plan:      Lit(plan),
 		Status:    "ok",
 		Windows:   windows,
 		Balances:  []Stat{},

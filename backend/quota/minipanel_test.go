@@ -17,20 +17,20 @@ func testSnaps() map[uint]*Snapshot {
 	return map[uint]*Snapshot{
 		1: {
 			AccountID: 1,
-			Plan:      "Pro",
+			Plan:      Lit("Pro"),
 			Status:    "ok",
 			Windows: []Window{
-				{Key: "5h", Label: "5 小时", Percent: 42, Status: "ok", Detail: "42%"},
-				{Key: "week", Label: "每周", Percent: 88, Status: "warning"},
-				{Key: "month", Label: "每月", Percent: 10, Status: "ok"},
-				{Key: "extra", Label: "额外", Percent: 5, Status: "ok"},
+				{Key: "5h", Label: Lit("5 小时"), Percent: 42, Status: "ok", Detail: Lit("42%")},
+				{Key: "week", Label: Lit("每周"), Percent: 88, Status: "warning"},
+				{Key: "month", Label: Lit("每月"), Percent: 10, Status: "ok"},
+				{Key: "extra", Label: Lit("额外"), Percent: 5, Status: "ok"},
 			},
 			UpdatedAt: time.Now(),
 		},
 		2: {
 			AccountID: 2,
 			Status:    "exceeded",
-			Balances:  []Stat{{Label: "余额", Value: "$1.16"}},
+			Balances:  []Stat{{Label: Lit("余额"), Value: Lit("$1.16")}},
 			UpdatedAt: time.Now(),
 		},
 	}
@@ -136,7 +136,7 @@ func TestBuildMiniPanelHTMLStaleKeepsData(t *testing.T) {
 		Status:    "ok",
 		Stale:     true,
 		Error:     "HTTP 401: invalid key",
-		Windows:   []Window{{Key: "daily", Label: "今日", Percent: 42, Status: "ok", Detail: "42%"}},
+		Windows:   []Window{{Key: "daily", Label: Lit("今日"), Percent: 42, Status: "ok", Detail: Lit("42%")}},
 		UpdatedAt: time.Now(),
 	}}
 	html := BuildMiniPanelHTML(accounts, snaps, "zh")
@@ -156,7 +156,7 @@ func TestBuildMiniPanelHTMLRussianLocale(t *testing.T) {
 		AccountID: 1,
 		Status:    "ok",
 		Stale:     true,
-		Windows:   []Window{{Key: "daily", Label: "Сегодня", Percent: 42, Status: "ok", Detail: "42%"}},
+		Windows:   []Window{{Key: "daily", Label: Lit("Сегодня"), Percent: 42, Status: "ok", Detail: Lit("42%")}},
 		UpdatedAt: time.Now(),
 	}}
 	html := BuildMiniPanelHTML(accounts, snaps, "ru")

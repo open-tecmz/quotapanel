@@ -177,10 +177,10 @@ func scanUsage(t *testing.T) (map[string]struct{}, []tfCall) {
 					}
 					return true
 				}
-				if (name == "T" || name == "Tf" || name == "text") && len(n.Args) > 0 {
+				if (name == "T" || name == "Tf" || name == "Msg" || name == "text") && len(n.Args) > 0 {
 					if id := stringOf(n.Args[0]); id != "" {
 						used[id] = struct{}{}
-						if name == "Tf" {
+						if name == "Tf" || name == "Msg" {
 							tfCalls = append(tfCalls, tfCall{id: id, args: len(n.Args) - 1})
 						}
 					}

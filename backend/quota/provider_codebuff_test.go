@@ -40,11 +40,11 @@ func TestCodebuffMapping(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Provider != "codebuff" || snap.Plan != "Pro" || len(snap.Windows) != 2 {
+	if snap.Provider != "codebuff" || snap.Plan.String() != "Pro" || len(snap.Windows) != 2 {
 		t.Fatalf("Codebuff 映射不正确: %+v", snap)
 	}
 	credits := snap.Windows[0]
-	if credits.Key != "credits" || credits.Percent != 25 || credits.Detail != "25 / 100" {
+	if credits.Key != "credits" || credits.Percent != 25 || credits.Detail.String() != "25 / 100" {
 		t.Fatalf("积分窗口不正确: %+v", credits)
 	}
 	if credits.ResetAt != formatFlexTime("1780329600") {
