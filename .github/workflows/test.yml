@@ -12,7 +12,56 @@ env:
   APP_NAME: 'QuotaPanel'
 
 jobs:
+  # Skip builds for merged pull/merge requests, same rule as the Main workflow:
+  # one merge is mirrored to GitHub / Gitee / GitCode and must not build on all
+  # of them.
+  gate:
+    name: Check Trigger
+    runs-on: ubuntu-latest
+    outputs:
+      should_package: ${{ steps.decide.outputs.should_package }}
+      reason: ${{ steps.decide.outputs.reason }}
+    steps:
+      - name: Decide Whether To Build
+        id: decide
+        run: |
+          set -euo pipefail
+
+          # Report the decision through the step output and the run summary
+          emit() {
+            echo "should_package=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+            echo "packaging decision: should_package=$1 reason=$2"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              printf '**Packaging decision:** `%s` — %s\n' "$1" "$2" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+
+          # Merge commits created by the hosting platform look like
+          #   GitHub:  Merge pull request #4 from user/branch
+          #   Gitee:   Merge pull request !4 from user/branch
+          #   GitCode: Merge pull request !4 from user/branch
+          #   GitLab:  Merge branch 'x' into 'main' / See merge request !4
+          # The same commit reaches every mirror, so a merge on one platform
+          # must not trigger a build on the others.
+          MESSAGE=$(jq -r '.head_commit.message // ""' "$GITHUB_EVENT_PATH")
+          MERGE_RE='^(Merge pull request [#!][0-9]+|Merge branch |Merge remote-tracking branch|Merge [Mm]erge request !|Merge !)|see merge request !?[0-9]+'
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && printf '%s' "$MESSAGE" | grep -qiE "$MERGE_RE"; then
+            # Put [package] or [build] in the commit message to force a build
+            if printf '%s' "$MESSAGE" | grep -qiE '\[(package|build)\]'; then
+              emit true "commit message contains an explicit [package]/[build] token"
+              exit 0
+            fi
+            emit false "head commit is a platform merge: $(printf '%s' "$MESSAGE" | head -n 1)"
+            exit 0
+          fi
+
+          emit true "not a platform merge commit"
+
   build:
+    needs: [gate]
+    if: needs.gate.outputs.should_package == 'true'
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -142,8 +191,8 @@ jobs:
   # ── Notify ────────────────────────────────────────────────────────────────────
   notify:
     name: Notify
-    needs: [build]
-    if: success()
+    needs: [gate, build]
+    if: always() && needs.gate.outputs.should_package == 'true' && needs.build.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
