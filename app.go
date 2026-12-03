@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"quotapanel/backend/base/config"
+	"quotapanel/backend/base/db"
 	"quotapanel/backend/base/llm"
 	"quotapanel/backend/base/llmpx"
 	"quotapanel/backend/base/logging"
@@ -52,6 +53,9 @@ type App struct {
 	// the menu bar mini panel can render instantly without querying providers.
 	quotaSnaps  map[uint]*quota.Snapshot
 	quotaSnapMu sync.Mutex
+	// quotaAlerter evaluates quota threshold transitions and posts webhooks.
+	// Its state file lives in dataDir so restarts do not resend alerts.
+	quotaAlerter *quota.Alerter
 	// quotaQueryMu serializes full quota queries (poll / manual refresh / panel
 	// refresh) so browser-based providers are never queried concurrently.
 	quotaQueryMu sync.Mutex
@@ -80,6 +84,7 @@ func NewApp() *App {
 		dataDir:      dataDir,
 	}
 	a.quotaSvc = quota.NewService()
+	a.quotaAlerter = quota.NewAlerter(filepath.Join(dataDir, "quota-alert-state.json"))
 	return a
 }
 
@@ -100,6 +105,8 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.config = cfg
 	quota.SetLocale(cfg.Locale)
+	// Apply the saved update channel (off / stable / beta / latest) at startup.
+	a.ensureUpdateManager()
 
 	env := runtime.Environment(ctx)
 	var globalLogDir string
@@ -138,6 +145,10 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) shutdown(ctx context.Context) {
 	a.quotaSvc.Close()
+	// Merge WAL pages back and close the connection so no database.db-wal is left
+	// behind for the next process to recover.
+	db.Checkpoint()
+	db.Close()
 	a.logSystemError("shutdown", "Application is shutting down")
 	// 强制上报队列中剩余的错误事件
 	a.flushErrorQueue()
@@ -649,7 +660,7 @@ var appConfig = struct {
 	Name:            "quotapanel",
 	Title:           "QuotaPanel",
 	Slogan:          DefaultSlogan,
-	Version:         "v0.4.0",
+	Version:         "v0.5.0-beta.1",
 	Website:         siteBaseURL + "/quotapanel",
 	WebsiteGithub:   "https://github.com/open-tecmz/quotapanel",
 	WebsiteGitee:    "https://gitee.com/open-tecmz/quotapanel",
@@ -838,183 +849,10 @@ func (a *App) callCommon(name string, decode func(interface{}) error) (interface
 		a.config.BuiltinModelSettings = p.Settings
 		return nil, a.store.Save(a.config), true
 
-	// ── setting：应用设置 ───────────────────────────────────────────────────
+	}
 
-	case "setting.getAppConfig":
-		return map[string]interface{}{
-			"name":              appConfig.Name,
-			"title":             appConfig.Title,
-			"slogan":            appConfig.Slogan,
-			"version":           appConfig.Version,
-			"website":           appConfig.Website,
-			"websiteGithub":     appConfig.WebsiteGithub,
-			"websiteGitee":      appConfig.WebsiteGitee,
-			"apiBaseUrl":        appConfig.ApiBaseUrl,
-			"userBaseUrl":       appConfig.UserBaseUrl,
-			"deviceUuid":        a.getDeviceUUID(),
-			"analyticsUrl":      appConfig.AnalyticsUrl,
-			"versionCheckUrl":   appConfig.VersionCheckUrl,
-			"feedbackUrl":       appConfig.FeedbackUrl,
-			"guideUrl":          appConfig.GuideUrl,
-			"helpUrl":           appConfig.HelpUrl,
-			"dataRoot":          a.dataDir,
-			"dataRootIsDefault": isDefaultDataDir(a.dataDir),
-			// Enterprise / CI deployments can disable the automatic startup
-			// check while keeping the manual check in Settings available.
-			"updateCheckDisabled": os.Getenv("QUOTAPANEL_DISABLE_UPDATE_CHECK") == "1",
-		}, nil, true
-
-	case "setting.checkVersion":
-		result, err := a.checkVersion()
-		return result, err, true
-
-	case "setting.getAutoStartEnabled":
-		enabled, err := a.autoStartMgr.IsEnabled()
-		return enabled, err, true
-
-	case "setting.setAutoStartEnabled":
-		var p struct {
-			Enabled bool `json:"enabled"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		if p.Enabled {
-			return nil, a.autoStartMgr.Enable(), true
-		}
-		return nil, a.autoStartMgr.Disable(), true
-
-	case "setting.getApiToken":
-		return a.config.ApiToken, nil, true
-
-	case "setting.setApiToken":
-		var p struct {
-			Token string `json:"token"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		a.config.ApiToken = p.Token
-		return nil, a.store.Save(a.config), true
-
-	case "setting.getSystemVersion":
-		return a.getSystemVersion(), nil, true
-
-	case "setting.getUserInfo":
-		return a.getUserInfo(), nil, true
-
-	case "setting.sendAnalytics":
-		var p struct {
-			Events []AnalyticsEvent `json:"events"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		a.sendAnalytics(p.Events)
-		return nil, nil, true
-
-	case "setting.getLocale":
-		return quota.Locale(), nil, true
-
-	case "setting.setLocale":
-		var p struct {
-			Locale string `json:"locale"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		a.config.Locale = p.Locale
-		err := a.store.Save(a.config)
-		quota.SetLocale(p.Locale)
-		a.updateStatusBarMenu()
-		// 先用新语言重新推送缓存快照：快照里的标签以词条保存，序列化时才渲染，
-		// 所以窗口名、套餐名、明细会立刻切换，不必等供应商重新查询。
-		a.republishSnapshots()
-		// 再排队做一次全量查询，把错误提示这类查询期文案也换成新语言；
-		// 排在当前查询之后执行，避免语言切换恰好撞上轮询时被丢弃。
-		// 失败时沿用已有的过期数据保留逻辑，不会清空上次结果。
-		go a.refreshQuotasAfterLocaleChange()
-		return nil, err, true
-
-	case "setting.showWindow":
-		a.showWindow()
-		return nil, nil, true
-
-	case "setting.hideWindow":
-		a.hideWindow()
-		return nil, nil, true
-
-	case "setting.quitApp":
-		a.quitApp()
-		return nil, nil, true
-
-	case "setting.requestClose":
-		a.requestClose()
-		return nil, nil, true
-
-	case "setting.restartApp":
-		a.restartApp()
-		return nil, nil, true
-
-	case "setting.getCloseAction":
-		return a.config.CloseAction, nil, true
-
-	case "setting.setCloseAction":
-		var p struct {
-			Action string `json:"action"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		a.config.CloseAction = p.Action
-		return nil, a.store.Save(a.config), true
-
-	case "setting.resolveClose":
-		var p struct {
-			Action   string `json:"action"`
-			Remember bool   `json:"remember"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		a.resolveClose(p.Action, p.Remember)
-		return nil, nil, true
-
-	case "setting.selectDirectory":
-		result, err := a.selectDirectory()
-		return result, err, true
-
-	case "setting.selectFile":
-		result, err := a.selectFile()
-		return result, err, true
-
-	case "setting.selectZipFile":
-		result, err := a.selectZipFile()
-		return result, err, true
-
-	case "setting.saveLogsToFile":
-		var p struct {
-			ProcessName string `json:"processName"`
-			Content     string `json:"content"`
-		}
-		if err := decode(&p); err != nil {
-			return nil, err, true
-		}
-		return nil, a.saveLogsToFile(p.ProcessName, p.Content), true
-
-	case "setting.getSystemLogs":
-		result, err := a.getSystemLogs()
-		return result, err, true
-
-	case "setting.getPlatformName":
-		return getPlatformName(), nil, true
-
-	case "setting.getPlatformArch":
-		return getPlatformArchName(), nil, true
-
-	case "setting.openDataDir":
-		return nil, platform.RevealPath(a.dataDir), true
-
+	if strings.HasPrefix(name, "setting.") {
+		return a.settingCall(name, decode)
 	}
 	return nil, nil, false
 }

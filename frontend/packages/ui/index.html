@@ -7,7 +7,11 @@
     <title>QuotaPanel</title>
     <script>
         try {
-            if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
+            var savedTheme = localStorage.getItem('theme');
+            var darkTheme = savedTheme
+                ? savedTheme === 'dark'
+                : window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (darkTheme) document.documentElement.classList.add('dark');
         } catch (_) {}
     </script>
     <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg" />
@@ -21,11 +25,9 @@
             width: 100%;
         }
 
-        @media (prefers-color-scheme: dark) {
-            html,
-            body {
-                background-color: #0f172a;
-            }
+        html.dark,
+        html.dark body {
+            background-color: #0f172a;
         }
 
         /* ── 启动加载屏 ── */
@@ -42,10 +44,8 @@
             transition: opacity 0.25s ease;
         }
 
-        @media (prefers-color-scheme: dark) {
-            #app-loading {
-                background-color: #0f172a;
-            }
+        html.dark #app-loading {
+            background-color: #0f172a;
         }
 
         #app-loading .loading-logo {

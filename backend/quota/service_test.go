@@ -74,6 +74,25 @@ type sessionInvalidatingBrowser struct {
 
 func (b *sessionInvalidatingBrowser) Invalidate(id uint) { b.invalidated = id }
 
+// TestToViewCustomKeyMasked 验证 Custom API 卡片只展示主机 + 路径，
+// 内置供应商仍走原有的 maskKey。
+func TestToViewCustomKeyMasked(t *testing.T) {
+	v := toView(&Account{
+		Provider: "custom",
+		Key:      `{"url":"https://user:pass@api.example.com/v1/credits?token=secret","auth":"none"}`,
+	})
+	if v.KeyMasked != "api.example.com/v1/credits" {
+		t.Fatalf("custom KeyMasked = %q", v.KeyMasked)
+	}
+	if v.ProviderName != "Custom API" {
+		t.Fatalf("provider name = %q", v.ProviderName)
+	}
+	builtin := toView(&Account{Provider: "deepseek", Key: "user_1234567890abcdef"})
+	if builtin.KeyMasked != "user_123...cdef" {
+		t.Fatalf("built-in KeyMasked = %q", builtin.KeyMasked)
+	}
+}
+
 // TestReportQueryErrorPausesAutoQuery 验证只有登录失效错误才会暂停自动查询。
 func TestReportQueryErrorPausesAutoQuery(t *testing.T) {
 	browser := &sessionInvalidatingBrowser{}

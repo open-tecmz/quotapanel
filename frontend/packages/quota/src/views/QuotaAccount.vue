@@ -539,6 +539,20 @@ onMounted(() => {
     await modalRef.value?.testSubmit()
     return true
   })
+  testActionSet('QuotaAccount.fillCustomForm', (params: unknown) => {
+    const payload = params as Parameters<InstanceType<typeof QuotaAccountModal>['testFillCustom']>[0]
+    return modalRef.value?.testFillCustom(payload) ?? false
+  })
+  testActionSet('QuotaAccount.testCustomConfig', async () => {
+    return await modalRef.value?.testTestCustom()
+  })
+  testActionSet('QuotaAccount.applyCustomPreset', (params: unknown) => {
+    const { id } = params as { id: string }
+    return modalRef.value?.testApplyPreset(id) ?? false
+  })
+  testActionSet('QuotaAccount.getCustomFormState', () => {
+    return modalRef.value?.testCustomState() ?? null
+  })
   testActionSet('QuotaAccount.searchProviders', (params: unknown) => {
     const { keyword } = (params ?? {}) as { keyword?: string }
     return modalRef.value?.testSearch(keyword ?? '') ?? []
@@ -741,6 +755,10 @@ onUnmounted(() => {
     'QuotaAccount.openAddModal',
     'QuotaAccount.fillForm',
     'QuotaAccount.submitForm',
+    'QuotaAccount.fillCustomForm',
+    'QuotaAccount.testCustomConfig',
+    'QuotaAccount.applyCustomPreset',
+    'QuotaAccount.getCustomFormState',
     'QuotaAccount.searchProviders',
     'QuotaAccount.addAccount',
     'QuotaAccount.updateAccount',

@@ -27,7 +27,7 @@ func (a *App) initDatabase() {
 	}
 
 	if err := db.Migrate(db.Schema{
-		Models:     []interface{}{&quota.Account{}},
+		Models:     []interface{}{&quota.Account{}, &quota.QuotaHistory{}},
 		Migrations: quota.Migrations(),
 	}); err != nil {
 		logging.Error("数据库迁移失败: %v", err)

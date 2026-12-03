@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -156,5 +157,118 @@ func TestCustomQueryMissingPath(t *testing.T) {
 	key := fmt.Sprintf(`{"url":%q,"auth":"none","balances":[{"label":"Баланс","path":"data.total"}]}`, server.URL)
 	if _, err := queryCustom(&QueryContext{Account: &Account{Key: key}}, key); err == nil {
 		t.Error("ожидали ошибку о ненайденном пути")
+	}
+}
+
+func TestCustomKeyLabel(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"userinfo и query отбрасываются", `{"url":"https://user:pass@api.example.com:8443/v1/credits/?token=secret","auth":"none"}`, "api.example.com:8443/v1/credits"},
+		{"только хост", `{"url":"https://api.example.com","auth":"none"}`, "api.example.com"},
+		{"схема по умолчанию", `{"url":"api.example.com/v1/quota","auth":"none"}`, "api.example.com/v1/quota"},
+		{"не JSON", `url=https://a.b`, ""},
+		{"нет токена", `{"url":"https://a.b","auth":"bearer"}`, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := customKeyLabel(c.raw); got != c.want {
+				t.Fatalf("customKeyLabel = %q, ожидали %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestMaskAccountKey(t *testing.T) {
+	custom := `{"url":"https://user:pass@quota.example.com/v1/credits?token=secret","auth":"none"}`
+	if got := maskAccountKey("custom", custom); got != "quota.example.com/v1/credits" {
+		t.Fatalf("custom key masked = %q", got)
+	}
+	if got := maskAccountKey("custom", "not-json"); got != "Custom API" {
+		t.Fatalf("invalid custom key masked = %q", got)
+	}
+	if got := maskAccountKey("deepseek", "user_1234567890abcdef"); got != maskKey("user_1234567890abcdef") {
+		t.Fatalf("built-in provider mask changed: %q", got)
+	}
+}
+
+func TestServiceTestCustomPreview(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":{"quota":100,"used_quota":40,"requests":7}}`)
+	}))
+	defer server.Close()
+
+	key := fmt.Sprintf(`{"url":%q,"auth":"none","plan":"Test","balances":[{"label":"Balance","path":"data.quota","subtract_path":"data.used_quota","format":"money"}],`+
+		`"stats":[{"label":"Requests","path":"data.requests","format":"int"}],`+
+		`"windows":[{"label":"Cycle","used_path":"data.used_quota","limit_path":"data.quota"}]}`, server.URL)
+
+	snap, err := NewService().TestCustom(key)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if snap.Plan.String() != "Test" {
+		t.Errorf("plan = %q", snap.Plan.String())
+	}
+	if len(snap.Balances) != 1 || snap.Balances[0].Value.String() != "$60.00" {
+		t.Errorf("balances = %+v", snap.Balances)
+	}
+	if len(snap.Stats) != 1 || snap.Stats[0].Value.String() != "7" {
+		t.Errorf("stats = %+v", snap.Stats)
+	}
+	if len(snap.Windows) != 1 || snap.Windows[0].Percent != 40 {
+		t.Errorf("windows = %+v", snap.Windows)
+	}
+}
+
+func TestServiceTestCustomRejectsIncompleteConfig(t *testing.T) {
+	s := NewService()
+	if _, err := s.TestCustom(`{"url":"http://","auth":"none","stats":[{"label":"x","path":"a"}]}`); err == nil {
+		t.Error("bad URL should fail")
+	}
+	if _, err := s.TestCustom(`{"url":"https://a.b","auth":"none"}`); err == nil {
+		t.Error("config without mappings should fail")
+	}
+}
+
+// TestTestCustomBadURLErrorRedactsCredentials 验证地址错误只保留 scheme / host：
+// query token 与 userinfo 密码不会出现在「接口地址无效」的提示或日志里。
+func TestTestCustomBadURLErrorRedactsCredentials(t *testing.T) {
+	for _, raw := range []string{
+		"https://hook-user:userinfo-pass-123@/v1/credits?token=query-pass-456",
+		"ht tp://hook-user:userinfo-pass-123@example.com/v1?token=query-pass-456",
+	} {
+		key := fmt.Sprintf(`{"url":%q,"auth":"none","stats":[{"label":"n","path":"a"}]}`, raw)
+		_, err := NewService().TestCustom(key)
+		if err == nil {
+			t.Fatalf("%s 应返回地址无效错误", raw)
+		}
+		for _, secret := range []string{"userinfo-pass-123", "query-pass-456"} {
+			if strings.Contains(err.Error(), secret) {
+				t.Fatalf("错误信息泄露了 %s: %v", secret, err)
+			}
+		}
+	}
+}
+
+// TestCustomQueryErrorRedactsToken 验证 auth=query 的 token 不会随网络错误文本外泄。
+func TestCustomQueryErrorRedactsToken(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	target := server.URL + "/v1/credits"
+	server.Close()
+
+	for _, method := range []string{"GET", "POST"} {
+		key := fmt.Sprintf(`{"url":%q,"method":%q,"auth":"query","token":"super-secret-token","query_key":"key","stats":[{"label":"n","path":"a"}]}`, target, method)
+		_, err := NewService().TestCustom(key)
+		if err == nil {
+			t.Fatalf("%s 连接失败应返回错误", method)
+		}
+		if strings.Contains(err.Error(), "super-secret-token") {
+			t.Fatalf("%s 错误信息泄露了 token: %v", method, err)
+		}
+		if !strings.Contains(err.Error(), RedactURL(target)) {
+			t.Fatalf("%s 错误信息应保留脱敏后的地址: %v", method, err)
+		}
 	}
 }

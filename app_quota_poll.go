@@ -14,6 +14,9 @@ const quotaPollStagger = 300 * time.Millisecond
 func (a *App) pollQuota(ctx context.Context) {
 	defer a.guardPanic("pollQuota")
 
+	// 额度历史保留期清理：启动时一次，之后每天一次。
+	go a.runQuotaHistoryRetention(ctx)
+
 	ticker := time.NewTicker(5 * time.Minute)
 	defer ticker.Stop()
 	for {

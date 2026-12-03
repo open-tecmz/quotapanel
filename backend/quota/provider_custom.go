@@ -250,11 +250,11 @@ func queryCustom(qc *QueryContext, rawKey string) (*Snapshot, error) {
 	var payload interface{}
 	if cfg.Method == "POST" {
 		if err := httpPostJSON(target, headers, nil, &payload); err != nil {
-			return nil, err
+			return nil, redactRequestError(err, target)
 		}
 	} else {
 		if err := httpGetJSON(target, headers, &payload); err != nil {
-			return nil, err
+			return nil, redactRequestError(err, target)
 		}
 	}
 

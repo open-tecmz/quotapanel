@@ -122,6 +122,8 @@ func (a *App) queryAllAndPublish(stagger time.Duration) ([]*quota.Snapshot, erro
 		runtime.EventsEmit(a.ctx, "quota:snapshots", snaps)
 	}
 	platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+	a.notifyQuotaAlerts(snaps)
+	a.recordQuotaHistory(snaps)
 	return snaps, nil
 }
 
@@ -161,10 +163,14 @@ func (a *App) queryAccountWithStale(id uint) (*quota.Snapshot, error) {
 			Error:     err.Error(),
 		}})
 		platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+		a.notifyQuotaAlerts(merged)
+		a.recordQuotaHistory(merged)
 		return merged[0], nil
 	}
 	a.storeQuotaSnapshot(snap)
 	platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+	a.notifyQuotaAlerts([]*quota.Snapshot{snap})
+	a.recordQuotaHistory([]*quota.Snapshot{snap})
 	return snap, nil
 }
 

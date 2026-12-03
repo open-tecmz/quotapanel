@@ -1,8 +1,13 @@
-import { Modal, message } from 'ant-design-vue'
-import { reactive } from 'vue'
+import { Button, Modal, message } from 'ant-design-vue'
+import { h, reactive } from 'vue'
 import { BrowserOpenURL, EventsOn } from '../../wailsjs/runtime/runtime'
 import { main, type UpdateInstallResult, type UpdateState } from '../api/call'
 import { useAppStore } from '../stores/app'
+
+/** 更新通道：off 只关闭自动检查，手动检查仍然可用。 */
+export type UpdateChannel = 'off' | 'stable' | 'beta' | 'latest'
+
+const UPDATE_CHANNELS: UpdateChannel[] = ['off', 'stable', 'beta', 'latest']
 
 /**
  * 是否为 App Store 构建（VITE_APPSTORE_BUILD=true）。
@@ -14,7 +19,10 @@ export const isAppStoreBuild = import.meta.env.VITE_APPSTORE_BUILD === 'true'
 const DOWNLOAD_PAGE = 'https://open.tecmz.com/quotapanel'
 
 /** 后端推送的升级状态（update:state 事件或 update.getState 拉取）。 */
-export const updateStore = reactive<{ state: UpdateState | null }>({ state: null })
+export const updateStore = reactive<{ state: UpdateState | null; skippedVersion: string }>({
+  state: null,
+  skippedVersion: '',
+})
 
 /** 下载弹窗与「最小化」悬浮球共享的界面状态。 */
 export const updateUI = reactive<{ modalVisible: boolean; minimized: boolean }>({
@@ -66,6 +74,31 @@ export function bindUpdateEvents(): void {
     })
 }
 
+/** 拆出版本号里的数字段（忽略 v 前缀与 -beta 之类的后缀）。 */
+function versionParts(version: string): number[] {
+  return version
+    .trim()
+    .replace(/^v/i, '')
+    .split(/[.+-]/)
+    .map((part) => Number.parseInt(part, 10))
+    .filter((part) => Number.isFinite(part))
+}
+
+/** current 是否已达到（或超过）target，用于隐藏「已跳过版本」等过期提示。 */
+export function isVersionAtLeast(current: string, target: string): boolean {
+  const a = versionParts(current)
+  const b = versionParts(target)
+  if (!a.length || !b.length) return false
+  const length = Math.max(a.length, b.length)
+  for (let i = 0; i < length; i += 1) {
+    const left = a[i] ?? 0
+    const right = b[i] ?? 0
+    if (left > right) return true
+    if (left < right) return false
+  }
+  return true
+}
+
 let cachedAppVersion: string | null = null
 
 /** 从后端读取应用版本号（带缓存）。 */
@@ -81,6 +114,48 @@ export interface VersionCheckOptions {
   showLatestMessage?: boolean
   /** 检测失败时提示 */
   showErrorMessage?: boolean
+  /** 手动检查：不受「跳过此版本」限制 */
+  manual?: boolean
+  /** 自动检查时传入配置里已跳过的版本 */
+  skippedVersion?: string
+}
+
+/**
+ * 更新确认弹窗：在「稍后」和「下载更新」之外提供「跳过此版本」，
+ * 自动检查跳过某个版本后，下次出现同一版本不再打扰。
+ */
+function promptUpdate(args: { content: string; confirmText: string; onConfirm: () => void; onSkip: () => void }): void {
+  const appStore = useAppStore()
+  let modal: { destroy: () => void } | null = null
+  const closeThen = (fn: () => void) => () => {
+    modal?.destroy()
+    fn()
+  }
+  modal = Modal.confirm({
+    title: appStore.t('settings.version.updateAvailable'),
+    content: args.content,
+    footer: () =>
+      h('div', { style: 'display:flex;justify-content:flex-end;gap:8px' }, [
+        h(Button, { onClick: closeThen(args.onSkip) }, () => appStore.t('settings.version.skipThisVersion')),
+        h(Button, { onClick: closeThen(() => {}) }, () => appStore.t('settings.version.later')),
+        h(Button, { type: 'primary', onClick: closeThen(args.onConfirm) }, () => args.confirmText),
+      ]),
+  })
+}
+
+/** 记录跳过的版本：自动检查不再提示该版本，手动检查不受影响。 */
+export async function skipUpdateVersion(version?: string): Promise<void> {
+  bindUpdateEvents()
+  const appStore = useAppStore()
+  const target = version || updateStore.state?.latestVersion || ''
+  if (!target) return
+  await main.Call('update.skipVersion', { version: target })
+  updateStore.skippedVersion = target
+  // 同一版本若已作为 available 提示过，立即撤下，避免设置页继续显示更新横幅。
+  if (updateStore.state?.state === 'available' && updateStore.state.latestVersion === target) {
+    updateStore.state = null
+  }
+  message.success(appStore.t('settings.version.skipDone', { version: target }))
 }
 
 /**
@@ -90,7 +165,7 @@ export interface VersionCheckOptions {
  * - 已是最新版本：按需提示
  */
 export async function checkVersionAndPrompt(options: VersionCheckOptions = {}): Promise<boolean> {
-  const { showLatestMessage = false, showErrorMessage = false } = options
+  const { showLatestMessage = false, showErrorMessage = false, manual = false, skippedVersion = '' } = options
   const appStore = useAppStore()
   bindUpdateEvents()
 
@@ -101,7 +176,14 @@ export async function checkVersionAndPrompt(options: VersionCheckOptions = {}): 
   }
 
   try {
-    const state = await main.Call('update.check', { channel: 'latest' })
+    // 不指定 channel：后端使用配置里保存的通道（off 时手动检查走 latest）。
+    const state = await main.Call('update.check', {})
+    const release = state.release
+
+    // 自动检查命中已跳过的版本时静默忽略，也不把 available 写进全局状态，
+    // 否则设置页会按 available 显示「发现新版本」横幅。
+    if (!manual && skippedVersion && release?.version === skippedVersion) return false
+
     updateStore.state = state
 
     if (state.state === 'up-to-date') {
@@ -113,35 +195,36 @@ export async function checkVersionAndPrompt(options: VersionCheckOptions = {}): 
     if (state.state === 'failed') {
       throw new Error(state.error || 'check failed')
     }
-    const release = state.release
     if (!release) return false
 
+    const onSkip = () => {
+      skipUpdateVersion(release.version).catch((error) => {
+        message.error(String(error))
+      })
+    }
+
     if (!state.asset) {
-      Modal.confirm({
-        title: appStore.t('settings.version.updateAvailable'),
+      promptUpdate({
         content: appStore.t('settings.version.updateConfirm', { version: release.version }),
-        okText: appStore.t('common.yes'),
-        cancelText: appStore.t('common.no'),
-        onOk() {
-          BrowserOpenURL(release.url || DOWNLOAD_PAGE)
-        },
+        confirmText: appStore.t('common.yes'),
+        onConfirm: () => BrowserOpenURL(release.url || DOWNLOAD_PAGE),
+        onSkip,
       })
       return true
     }
 
-    Modal.confirm({
-      title: appStore.t('settings.version.updateAvailable'),
+    promptUpdate({
       content: appStore.t('settings.version.downloadConfirm', {
         version: release.version,
         summary: release.summary || '',
       }),
-      okText: appStore.t('settings.version.downloadUpdate'),
-      cancelText: appStore.t('common.no'),
-      onOk() {
-        return downloadUpdate().catch((err) => {
+      confirmText: appStore.t('settings.version.downloadUpdate'),
+      onConfirm: () => {
+        downloadUpdate().catch((err) => {
           message.error(String(err))
         })
       },
+      onSkip,
     })
     return true
   } catch (e) {
@@ -153,10 +236,11 @@ export async function checkVersionAndPrompt(options: VersionCheckOptions = {}): 
   }
 }
 
-/** 只执行检测，不弹确认框（自动化测试使用）。 */
-export async function checkUpdateOnly(channel: 'latest' | 'stable' | 'beta' = 'latest'): Promise<UpdateState> {
+/** 只执行检测，不弹确认框（自动化测试使用）。不传通道时使用配置里保存的通道。 */
+export async function checkUpdateOnly(channel?: UpdateChannel): Promise<UpdateState> {
   bindUpdateEvents()
-  const state = await main.Call('update.check', { channel })
+  const args: { channel?: string } = UPDATE_CHANNELS.includes(channel as UpdateChannel) ? { channel } : {}
+  const state = await main.Call('update.check', args)
   updateStore.state = state
   return state
 }
@@ -174,8 +258,8 @@ export async function installUpdate(): Promise<UpdateInstallResult> {
   return main.Call('update.install')
 }
 
-/** 切换 latest / stable / beta 更新通道。 */
-export async function setUpdateChannel(channel: 'latest' | 'stable' | 'beta'): Promise<UpdateState> {
+/** 切换 off / latest / stable / beta 更新通道（持久化并清空跳过版本）。 */
+export async function setUpdateChannel(channel: UpdateChannel): Promise<UpdateState> {
   bindUpdateEvents()
   const state = await main.Call('update.setChannel', { channel })
   updateStore.state = state
@@ -186,12 +270,18 @@ export async function setUpdateChannel(channel: 'latest' | 'stable' | 'beta'): P
 export function autoCheckVersion(delayMs: number = 5000): void {
   bindUpdateEvents()
   setTimeout(async () => {
+    let cfg: Record<string, unknown> | null = null
     try {
-      const cfg = await main.Call('setting.getAppConfig')
-      if (cfg?.updateCheckDisabled) return
+      cfg = await main.Call('setting.getAppConfig')
     } catch {
       // 拿不到配置时按默认行为继续检测
     }
-    checkVersionAndPrompt({ showLatestMessage: false, showErrorMessage: false })
+    if (cfg?.updateCheckDisabled) return
+    if (cfg?.updateChannel === 'off') return
+    checkVersionAndPrompt({
+      showLatestMessage: false,
+      showErrorMessage: false,
+      skippedVersion: String(cfg?.skippedVersion || ''),
+    })
   }, delayMs)
 }

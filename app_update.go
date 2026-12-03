@@ -23,6 +23,25 @@ func updateEndpoint() string {
 	return appConfig.VersionCheckUrl
 }
 
+// configuredUpdateChannel returns the normalized update channel from the
+// config. Missing values mean "latest", which keeps the previous behavior.
+func (a *App) configuredUpdateChannel() string {
+	return updater.NormalizeChannel(a.config.UpdateChannel)
+}
+
+// applyUpdateChannel persists the channel and clears the skipped version and
+// any cached release, so switching channels always starts from a clean state.
+func (a *App) applyUpdateChannel(channel string) error {
+	normalized := updater.NormalizeChannel(channel)
+	a.config.UpdateChannel = normalized
+	a.config.SkippedVersion = ""
+	if err := a.store.Save(a.config); err != nil {
+		return err
+	}
+	a.ensureUpdateManager().SetChannel(updater.QueryChannel(normalized))
+	return nil
+}
+
 // ensureUpdateManager creates the update manager once, after startup has
 // loaded the config (device UUID) and the Wails context exists.
 func (a *App) ensureUpdateManager() *updater.Manager {
@@ -35,7 +54,7 @@ func (a *App) ensureUpdateManager() *updater.Manager {
 			Endpoint:       updateEndpoint(),
 			Repo:           updater.DefaultRepo,
 			CurrentVersion: appConfig.Version,
-			Channel:        "latest",
+			Channel:        updater.QueryChannel(a.configuredUpdateChannel()),
 			UUID:           a.getDeviceUUID(),
 			DataDir:        a.dataDir,
 			Platform:       updater.CurrentPlatform(),
@@ -93,7 +112,28 @@ func (a *App) updateCall(name string, decode func(interface{}) error) (interface
 		if err := decode(&p); err != nil {
 			return nil, err
 		}
-		manager.SetChannel(p.Channel)
+		if err := a.applyUpdateChannel(p.Channel); err != nil {
+			return nil, err
+		}
+		return manager.State(), nil
+
+	case "update.skipVersion":
+		// Skipping only silences automatic checks for this exact release.
+		// The manual check and any newer release still prompt.
+		var p struct {
+			Version string `json:"version"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		version := strings.TrimSpace(p.Version)
+		if version == "" {
+			version = manager.State().LatestVersion
+		}
+		a.config.SkippedVersion = version
+		if err := a.store.Save(a.config); err != nil {
+			return nil, err
+		}
 		return manager.State(), nil
 
 	case "update.download":

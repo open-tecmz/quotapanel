@@ -81,6 +81,15 @@ export interface UpdateInstallResult {
   restartRequired: boolean
 }
 
+// QuotaAlertConfig 是额度提醒（Webhook）配置，与后端 AlertOptions 的 JSON 字段一致。
+export interface QuotaAlertConfig {
+  enabled: boolean
+  url: string
+  threshold: 'warning' | 'exceeded'
+  contentType: 'application/json' | 'text/plain'
+  body: string
+}
+
 export interface BrowserInfo {
   id: string
   name: string
@@ -227,6 +236,21 @@ export interface QuotaSnapshot {
   updatedAt: string
   error?: string
   stale?: boolean
+}
+
+export interface QuotaHistoryWindow {
+  key: string
+  label: string
+  percent: number
+  status: string
+  resetAt: string
+}
+
+export interface QuotaHistoryPoint {
+  capturedAt: string
+  status: string
+  maxPercent: number
+  windows: QuotaHistoryWindow[]
 }
 
 export interface VipInfo {
@@ -404,6 +428,8 @@ export interface CallMap {
   }
   'setting.getLocale': { args: void; ret: string }
   'setting.setLocale': { args: { locale: string }; ret: void }
+  'setting.getTheme': { args: void; ret: '' | 'light' | 'dark' }
+  'setting.setTheme': { args: { theme: string }; ret: void }
   'setting.showWindow': { args: void; ret: void }
   'setting.hideWindow': { args: void; ret: void }
   'setting.quitApp': { args: void; ret: void }
@@ -411,6 +437,9 @@ export interface CallMap {
   'setting.restartApp': { args: void; ret: void }
   'setting.getCloseAction': { args: void; ret: string }
   'setting.setCloseAction': { args: { action: string }; ret: void }
+  'setting.getQuotaAlert': { args: void; ret: QuotaAlertConfig }
+  'setting.setQuotaAlert': { args: QuotaAlertConfig; ret: void }
+  'setting.testQuotaAlert': { args: QuotaAlertConfig; ret: void }
   'setting.resolveClose': {
     args: { action: 'quit' | 'hide'; remember: boolean }
     ret: void
@@ -434,6 +463,7 @@ export interface CallMap {
   'update.getState': { args: void; ret: UpdateState }
   'update.check': { args: { channel?: string }; ret: UpdateState }
   'update.setChannel': { args: { channel: string }; ret: UpdateState }
+  'update.skipVersion': { args: { version?: string }; ret: UpdateState }
   'update.download': { args: void; ret: void }
   'update.install': { args: void; ret: UpdateInstallResult }
 
@@ -441,6 +471,10 @@ export interface CallMap {
   'quota.getProviders': { args: void; ret: QuotaProviderInfo[] }
   'quota.getAccounts': { args: void; ret: QuotaAccount[] }
   'quota.getSnapshots': { args: void; ret: QuotaSnapshot[] }
+  'quota.getHistory': {
+    args: { accountId: number; days?: number }
+    ret: QuotaHistoryPoint[]
+  }
   'quota.addAccount': {
     args: { provider: string; name: string; key: string; note: string }
     ret: QuotaAccount
@@ -452,6 +486,7 @@ export interface CallMap {
   'quota.deleteAccount': { args: { id: number }; ret: void }
   'quota.reorderAccounts': { args: { ids: number[] }; ret: void }
   'quota.queryAccount': { args: { id: number }; ret: QuotaSnapshot }
+  'quota.testCustom': { args: { key: string }; ret: QuotaSnapshot }
   'quota.queryAll': { args: void; ret: QuotaSnapshot[] }
   'quota.beginLogin': { args: { id: number }; ret: void }
   'quota.completeLogin': { args: { id: number }; ret: QuotaSnapshot }

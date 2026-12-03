@@ -27,9 +27,11 @@
           <GripVertical class="w-3.5 h-3.5" aria-hidden="true" />
         </a-button>
         <div
-          class="w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-primary-50 border border-primary-100"
+          class="card-provider-icon w-7 h-7 shrink-0 rounded-lg flex items-center justify-center bg-primary-50 border border-primary-100"
+          :data-icon="isCustomProvider ? 'braces' : 'wallet'"
         >
-          <Wallet class="w-3.5 h-3.5 text-primary-500" aria-hidden="true" />
+          <Braces v-if="isCustomProvider" class="w-3.5 h-3.5 text-primary-500" aria-hidden="true" />
+          <Wallet v-else class="w-3.5 h-3.5 text-primary-500" aria-hidden="true" />
         </div>
         <div class="min-w-0">
           <div class="text-[13px] font-semibold text-gray-900 truncate">
@@ -172,6 +174,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  Braces,
   CircleCheck,
   Clock,
   Copy,
@@ -224,6 +227,9 @@ const emit = defineEmits<{
 
 // 仅当用户按下拖拽手柄后才允许开始拖拽，避免误拖卡片或卡片内的按钮。
 const dragArmed = ref(false)
+
+// Custom API 使用 JSON 图标，内置供应商保持钱包图标。
+const isCustomProvider = computed(() => props.account.provider === 'custom')
 
 function onDragStart(event: DragEvent) {
   if (!dragArmed.value) {

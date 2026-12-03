@@ -94,6 +94,18 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		}
 		return a.queryAccountNow(p.ID)
 
+	case "quota.getHistory":
+		return a.getQuotaHistory(decode)
+
+	case "quota.testCustom":
+		var p struct {
+			Key string `json:"key"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		return a.quotaSvc.TestCustom(p.Key)
+
 	case "quota.queryAll":
 		return a.queryAllNow()
 
@@ -120,6 +132,8 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 		}
 		a.storeQuotaSnapshot(snap)
 		platform.ReloadMiniPanel(a.buildMiniPanelHTML())
+		a.notifyQuotaAlerts([]*quota.Snapshot{snap})
+		a.recordQuotaHistory([]*quota.Snapshot{snap})
 		return snap, nil
 
 	case "quota.saveScreenshot":

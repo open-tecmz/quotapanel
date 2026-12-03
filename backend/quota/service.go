@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -273,6 +274,39 @@ func (s *Service) QueryAccount(id uint) (*Snapshot, error) {
 	return s.query(&acc)
 }
 
+// TestCustom 用尚未保存的 Custom API 配置发起一次真实查询，供表单「测试配置」预览。
+// 不读写数据库：配置只存在于本次请求中，返回解析后的快照或明确错误。
+func (s *Service) TestCustom(rawKey string) (*Snapshot, error) {
+	cfg, err := parseCustomConfig(rawKey)
+	if err != nil {
+		return nil, err
+	}
+	if u, err := url.Parse(cfg.URL); err != nil || u.Host == "" {
+		return nil, fmt.Errorf(T("error.custom.bad-url"), safeEndpointLabel(cfg.URL))
+	}
+	if len(cfg.Balances) == 0 && len(cfg.Stats) == 0 && len(cfg.Windows) == 0 {
+		return nil, fmt.Errorf("%s", T("error.custom.no-mappings"))
+	}
+	return queryCustom(&QueryContext{}, rawKey)
+}
+
+// safeEndpointLabel 把接口地址收敛成 scheme://host 再写进错误文本：
+// path / query / fragment / userinfo 全部丢弃，避免 query token 或账号密码
+// 通过表单提示与日志外泄；无法解析时只给占位符。
+func safeEndpointLabel(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "<invalid>"
+	}
+	if u.Host != "" {
+		return u.Scheme + "://" + u.Host
+	}
+	if u.Scheme != "" {
+		return u.Scheme + "://"
+	}
+	return "<invalid>"
+}
+
 // QueryAll 查询全部账号的额度快照；单个账号失败时以 Error 形式返回，不影响其他账号。
 // stagger 为相邻账号之间的等待时间，供定时轮询错峰；<=0 表示不等待。
 func (s *Service) QueryAll(stagger time.Duration) ([]*Snapshot, error) {
@@ -347,7 +381,7 @@ func toView(acc *Account) AccountView {
 		Name:         name,
 		Note:         acc.Note,
 		Key:          acc.Key,
-		KeyMasked:    maskKey(acc.Key),
+		KeyMasked:    maskAccountKey(acc.Provider, acc.Key),
 		SortOrder:    acc.SortOrder,
 		CreatedAt:    acc.CreatedAt,
 		UpdatedAt:    acc.UpdatedAt,
@@ -359,4 +393,30 @@ func maskKey(key string) string {
 		return key[:min(4, len(key))] + "..."
 	}
 	return key[:8] + "..." + key[len(key)-4:]
+}
+
+// maskAccountKey 返回卡片上展示的 Key 摘要：内置供应商沿用 maskKey；
+// Custom API 的 Key 是整段 JSON 配置，改为展示其中的 host + path。
+func maskAccountKey(provider, key string) string {
+	if provider != "custom" {
+		return maskKey(key)
+	}
+	if label := customKeyLabel(key); label != "" {
+		return label
+	}
+	return customProvider{}.Info().Name
+}
+
+// customKeyLabel 解析 Custom API 配置里的 URL，只保留 host 与 path，
+// 去掉 userinfo 与 query（它们可能含有凭据）。解析失败返回空串。
+func customKeyLabel(raw string) string {
+	cfg, err := parseCustomConfig(raw)
+	if err != nil {
+		return ""
+	}
+	u, err := url.Parse(cfg.URL)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return u.Host + strings.TrimRight(u.Path, "/")
 }

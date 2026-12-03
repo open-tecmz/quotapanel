@@ -39,21 +39,41 @@ type AppConfig struct {
 	// CloseAction is the default window close button behavior:
 	// "" ask every time | "quit" quit directly | "hide" hide to background
 	CloseAction string `json:"closeAction"`
+	// Theme is the user-chosen color theme:
+	// "" not chosen yet (follow the system) | "light" | "dark"
+	Theme string `json:"theme"`
+	// UpdateChannel is the release channel for update checks:
+	// "off" (manual only) | "stable" | "beta" | "latest"
+	UpdateChannel string `json:"updateChannel"`
+	// SkippedVersion is the release the user asked not to be prompted about
+	// again. Automatic checks ignore it; manual checks always report it.
+	SkippedVersion string `json:"skippedVersion"`
+	// QuotaAlert* configures the quota webhook alert: enabled switch, POST
+	// target, minimum status (warning / exceeded), content type and an
+	// optional custom body template (empty = built-in JSON).
+	QuotaAlertEnabled     bool   `json:"quotaAlertEnabled"`
+	QuotaAlertURL         string `json:"quotaAlertUrl"`
+	QuotaAlertThreshold   string `json:"quotaAlertThreshold"`
+	QuotaAlertContentType string `json:"quotaAlertContentType"`
+	QuotaAlertBody        string `json:"quotaAlertBody"`
 }
 
 func DefaultConfig() AppConfig {
 	return AppConfig{
-		Locale:               "zh",
-		AutoStart:            false,
-		LogDir:               "logs",
-		MaxLogLines:          1000,
-		MaxLogFiles:          5,
-		MaxRestart:           5,
-		RestartPolicy:        "on_failure",
-		SkillDir:             "",
-		AutoSyncToolIDs:      []string{},
-		LLMConfigs:           []LLMConfig{},
-		BuiltinModelSettings: []BuiltinModelSetting{},
-		ServerPort:           6666,
+		Locale:                "zh",
+		AutoStart:             false,
+		LogDir:                "logs",
+		MaxLogLines:           1000,
+		MaxLogFiles:           5,
+		MaxRestart:            5,
+		RestartPolicy:         "on_failure",
+		SkillDir:              "",
+		AutoSyncToolIDs:       []string{},
+		LLMConfigs:            []LLMConfig{},
+		BuiltinModelSettings:  []BuiltinModelSetting{},
+		ServerPort:            6666,
+		UpdateChannel:         "latest",
+		QuotaAlertThreshold:   "warning",
+		QuotaAlertContentType: "application/json",
 	}
 }

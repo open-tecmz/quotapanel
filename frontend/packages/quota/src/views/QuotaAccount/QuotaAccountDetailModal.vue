@@ -30,6 +30,48 @@
         </div>
       </div>
 
+      <!-- 额度历史：最近 30 天最高额度趋势 -->
+      <section class="detail-section">
+        <div class="section-title">
+          <TrendingUp class="w-3.5 h-3.5 text-primary-500" aria-hidden="true" />
+          {{ t('quota.account.history') }}
+          <span v-if="historyPeak !== null" class="history-peak">
+            {{ t('quota.account.historyPeak', { percent: historyPeak }) }}
+          </span>
+        </div>
+        <div class="history-chart">
+          <svg
+            v-if="sparkline"
+            class="history-svg"
+            :viewBox="`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`"
+            preserveAspectRatio="none"
+            role="img"
+            :aria-label="t('quota.account.history')"
+          >
+            <path :d="sparkline.area" class="history-area" />
+            <polyline :points="sparkline.line" class="history-line" />
+            <line
+              v-for="(dot, index) in sparkline.dots"
+              :key="index"
+              :x1="dot.x"
+              :y1="dot.y"
+              :x2="dot.x"
+              :y2="dot.y"
+              class="history-dot"
+            >
+              <title>{{ dot.label }}</title>
+            </line>
+          </svg>
+          <div v-else class="history-empty">
+            {{ historyLoading ? t('quota.account.loading') : t('quota.account.historyEmpty') }}
+          </div>
+          <div v-if="historyRange" class="history-axis">
+            <span>{{ historyRange.start }}</span>
+            <span>{{ historyRange.end }}</span>
+          </div>
+        </div>
+      </section>
+
       <template v-if="snapshot">
         <!-- 额度窗口：展示该订阅的每一种额度窗口 -->
         <section v-if="snapshot.windows.length" class="detail-section">
@@ -129,10 +171,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BarChart3, Coins, Gauge, RotateCcw } from 'lucide-vue-next'
-import type { QuotaAccount, QuotaSnapshot } from '../../api/main'
+import { BarChart3, Coins, Gauge, RotateCcw, TrendingUp } from 'lucide-vue-next'
+import { testActionSet, testActionUnset } from '@quotapanel/ui/src/utils/test'
+import { main } from '../../api/main'
+import type { QuotaAccount, QuotaHistoryPoint, QuotaSnapshot } from '../../api/main'
 import {
   formatDateTime,
   hasResetTime,
@@ -191,6 +235,90 @@ const tagLabel = computed(() => {
 function progressColor(status: string): string {
   return statusColor(status)
 }
+
+// ── 额度历史 sparkline ────────────────────────────────────────────────
+const CHART_WIDTH = 300
+const CHART_HEIGHT = 72
+const CHART_PAD = 6
+
+const historyPoints = ref<QuotaHistoryPoint[]>([])
+const historyLoading = ref(false)
+let historySeq = 0
+
+watch(
+  () => [props.open, props.account?.id] as const,
+  ([open, id]) => {
+    if (!open || !id) {
+      // 关闭弹窗时让在途请求失效，避免旧结果回填到已关闭（或已切换账号）的弹窗。
+      historySeq++
+      historyPoints.value = []
+      historyLoading.value = false
+      return
+    }
+    const seq = ++historySeq
+    historyLoading.value = true
+    main
+      .Call('quota.getHistory', { accountId: id, days: 30 })
+      .then((points) => {
+        if (seq === historySeq) historyPoints.value = points ?? []
+      })
+      .catch(() => {
+        if (seq === historySeq) historyPoints.value = []
+      })
+      .finally(() => {
+        if (seq === historySeq) historyLoading.value = false
+      })
+  },
+  { immediate: true }
+)
+
+// 纵轴按 0~100% 映射，保证不同账号之间口径一致。
+const sparkline = computed(() => {
+  const points = historyPoints.value
+  if (!points.length) return null
+  const count = points.length
+  const y = (percent: number) => {
+    const value = Math.min(100, Math.max(0, percent))
+    return CHART_PAD + (1 - value / 100) * (CHART_HEIGHT - CHART_PAD * 2)
+  }
+  const dots = points.map((point, index) => ({
+    x: count === 1 ? CHART_WIDTH / 2 : (index / (count - 1)) * CHART_WIDTH,
+    y: y(point.maxPercent),
+    label: `${formatDateTime(point.capturedAt)} · ${Math.round(point.maxPercent)}%`,
+  }))
+  const line = dots.map((dot) => `${dot.x.toFixed(1)},${dot.y.toFixed(1)}`).join(' ')
+  const area = `${dots
+    .map((dot, index) => `${index === 0 ? 'M' : 'L'}${dot.x.toFixed(1)},${dot.y.toFixed(1)}`)
+    .join(' ')} L${dots[count - 1].x.toFixed(1)},${CHART_HEIGHT} L${dots[0].x.toFixed(1)},${CHART_HEIGHT} Z`
+  return { line, area, dots }
+})
+
+const historyPeak = computed(() => {
+  if (!historyPoints.value.length) return null
+  return Math.round(Math.max(...historyPoints.value.map((point) => point.maxPercent)))
+})
+
+const historyRange = computed(() => {
+  const points = historyPoints.value
+  if (!points.length) return null
+  return {
+    start: formatDateTime(points[0].capturedAt),
+    end: formatDateTime(points[points.length - 1].capturedAt),
+  }
+})
+
+onMounted(() => {
+  testActionSet('QuotaAccount.getHistoryState', () => ({
+    loading: historyLoading.value,
+    count: historyPoints.value.length,
+    peak: historyPeak.value,
+    rendered: Boolean(document.querySelector('.quota-detail .history-svg')),
+  }))
+})
+
+onUnmounted(() => {
+  testActionUnset(['QuotaAccount.getHistoryState'])
+})
 </script>
 
 <style scoped>
@@ -291,6 +419,68 @@ function progressColor(status: string): string {
   word-break: break-word;
 }
 
+/* 额度历史：峰值右对齐，趋势图复用主色 token，深浅色自动跟随 */
+.history-peak {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--token-neutral-400);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-chart {
+  border-radius: 12px;
+  border: 1px solid var(--token-neutral-200);
+  background: var(--token-surface);
+  padding: 8px 10px 6px;
+}
+
+.history-svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+}
+
+.history-line {
+  fill: none;
+  stroke: var(--token-primary-500);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.history-area {
+  fill: rgba(var(--token-primary-rgb), 0.12);
+  stroke: none;
+}
+
+.history-dot {
+  stroke: var(--token-primary-500);
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.history-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+  font-size: 12px;
+  color: var(--token-neutral-400);
+}
+
+.history-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--token-neutral-400);
+  font-variant-numeric: tabular-nums;
+}
+
 .detail-empty {
   text-align: center;
   font-size: 12px;
@@ -329,5 +519,9 @@ function progressColor(status: string): string {
 :global(.dark .quota-detail .detail-summary) {
   background: rgba(var(--token-primary-rgb), 0.14);
   color: var(--token-primary-700);
+}
+:global(.dark .quota-detail .history-chart) {
+  background: var(--token-panel);
+  border-color: var(--token-neutral-700);
 }
 </style>

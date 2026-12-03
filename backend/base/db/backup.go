@@ -30,6 +30,14 @@ func Backup() (string, error) {
 
 // backupFile 将 path 复制到同目录下的 backup/ 目录，并滚动清理历史备份。
 func backupFile(path string, keep int) (string, error) {
+	// Checkpoint before stat: in WAL mode the newest writes only land in the
+	// -wal file, so the main database mtime can stay unchanged. Merging first
+	// refreshes both the content and the mtime used to detect "changed since
+	// the last backup", otherwise the pre-migration backup is skipped.
+	if db != nil {
+		_ = db.Exec("PRAGMA wal_checkpoint(TRUNCATE)").Error
+	}
+
 	info, err := os.Stat(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -39,11 +47,6 @@ func backupFile(path string, keep int) (string, error) {
 	}
 	if info.Size() == 0 {
 		return "", nil
-	}
-
-	// 尽最大努力将 WAL 内容合并回主库，确保复制出的文件是完整快照。
-	if db != nil {
-		_ = db.Exec("PRAGMA wal_checkpoint(TRUNCATE)").Error
 	}
 
 	dir := filepath.Join(filepath.Dir(path), backupDirName)
