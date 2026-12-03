@@ -109,7 +109,7 @@ function doNav(path: string) {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 8px;
+  padding: 8px 6px;
   width: 100%;
   border: none;
   background: transparent;
@@ -164,7 +164,8 @@ function doNav(path: string) {
   display: block;
   max-width: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 12px;
+  letter-spacing: -0.01em;
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
