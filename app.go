@@ -660,7 +660,7 @@ var appConfig = struct {
 	Name:            "quotapanel",
 	Title:           "QuotaPanel",
 	Slogan:          DefaultSlogan,
-	Version:         "v0.5.0-beta.1",
+	Version:         "v0.5.0",
 	Website:         siteBaseURL + "/quotapanel",
 	WebsiteGithub:   "https://github.com/open-tecmz/quotapanel",
 	WebsiteGitee:    "https://gitee.com/open-tecmz/quotapanel",
