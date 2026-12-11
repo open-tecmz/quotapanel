@@ -166,7 +166,10 @@ function doNav(path: string) {
   overflow: hidden;
   font-size: 12px;
   letter-spacing: -0.01em;
-  line-height: 1;
+  /* The line box must fit the glyph box (~17px for 12px text); with line-height 1,
+     overflow: hidden clips the top/bottom of letters (e.g. tail of "Q", descender of "g").
+     1.6 leaves ~1px slack on each side so font fallbacks (CJK) cannot clip either. */
+  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
