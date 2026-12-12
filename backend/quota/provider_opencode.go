@@ -41,12 +41,16 @@ type opencodeUsageResponse struct {
 }
 
 func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
+	return queryOpencode(qc, opencodeUsageURL)
+}
+
+func queryOpencode(qc *QueryContext, usageURL string) (*Snapshot, error) {
 	key := strings.TrimSpace(qc.Account.Key)
 	if key == "" {
 		return nil, fmt.Errorf("%s", T("error.api-key-cannot-be-empty"))
 	}
 	var resp opencodeUsageResponse
-	err := httpGetJSON(opencodeUsageURL, map[string]string{
+	err := httpGetJSON(usageURL, map[string]string{
 		"Authorization": "Bearer " + key,
 		"User-Agent":    "QuotaPanel-Quota/1.0",
 	}, &resp)
@@ -55,19 +59,25 @@ func (opencodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 	}
 
 	u := resp.Usage
+	// 月度额度用尽后整个套餐都没法继续用，滚动和每周窗口一并按 100% 展示，
+	// 避免出现「月度已超限、滚动却是 0%」的矛盾。
+	rollingPercent, weeklyPercent := u.Rolling.Percent, u.Weekly.Percent
+	if u.Monthly.Percent >= 100 {
+		rollingPercent, weeklyPercent = 100, 100
+	}
 	windows := []Window{
 		{
 			Key:     "rolling",
 			Label:   Msg("quota.window.rolling-5h"),
-			Percent: u.Rolling.Percent,
-			Status:  normalizeStatus(u.Rolling.Status, u.Rolling.Percent),
+			Percent: rollingPercent,
+			Status:  normalizeStatus(u.Rolling.Status, rollingPercent),
 			ResetAt: formatISODisplay(u.Rolling.ResetsAt),
 		},
 		{
 			Key:     "weekly",
 			Label:   Msg("quota.window.weekly"),
-			Percent: u.Weekly.Percent,
-			Status:  normalizeStatus(u.Weekly.Status, u.Weekly.Percent),
+			Percent: weeklyPercent,
+			Status:  normalizeStatus(u.Weekly.Status, weeklyPercent),
 			ResetAt: formatISODisplay(u.Weekly.ResetsAt),
 		},
 		{
