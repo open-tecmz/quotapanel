@@ -38,6 +38,7 @@
   "error.browser.invalid-browser-response-format": "Неверный формат ответа браузера: %w",
   "error.browser.invalid-quota-response-format": "Неверный формат ответа о квоте: %w",
   "error.browser.login-window-not-ready-yet": "Окно входа ещё не готово",
+  "error.browser.human-verification-required": "Сайт требует проверки на человека. Пройдите её в окне входа и снова нажмите «Проверить вход». Если проверка повторяется, сеть считается автоматизированной — попробуйте другой узел",
   "error.browser.provider-page-has-not-been-reached": "Страница провайдера не открылась (текущий адрес: %s); завершите вход в окне входа и повторите",
   "error.browser.query-unavailable": "Запрос через браузер недоступен",
   "error.browser.quota-endpoint-returned-no-data": "Эндпоинт квот не вернул данных",

@@ -20,10 +20,20 @@ func init() {
 type browserResponse struct {
 	Status int             `json:"status"`
 	Body   json.RawMessage `json:"body"`
+	// Mitigated 回传 Cloudflare 的 cf-mitigated 响应头，challenge 表示命中人机验证。
+	Mitigated string `json:"cf"`
 }
 
 // ErrLoginExpired 表示站点已判定当前登录失效，需要用户重新登录。
 var ErrLoginExpired = localizedError{Key: "error.login-expired"}
+
+// ErrHumanVerification 表示站点要求先通过人机验证（Cloudflare 风控），
+// 与登录失效不同：登录态可能仍然有效，只是当前请求被判为自动化。
+var ErrHumanVerification = localizedError{Key: "error.browser.human-verification-required"}
+
+// readBodyScript 是各站点脚本共用的响应读取片段：
+// 先用 text 读出再尝试 JSON 解析，避免验证页返回 HTML 时 r.json() 直接抛异常。
+const readBodyScript = `const __cf=r=>r.headers.get('cf-mitigated')||'';const __read=async r=>{const __t=await r.text();try{return JSON.parse(__t)}catch(e){return null}};`
 
 func browserFetch(qc *QueryContext, pageURL, script string, out any) error {
 	if qc.Browser == nil {
@@ -36,6 +46,11 @@ func browserFetch(qc *QueryContext, pageURL, script string, out any) error {
 	var res browserResponse
 	if err := json.Unmarshal([]byte(raw), &res); err != nil {
 		return fmt.Errorf(T("error.browser.invalid-quota-response-format"), err)
+	}
+	// 先判定风控：命中人机验证时 403 并不代表登录失效，
+	// 按登录失效处理会让用户反复去重新登录却始终过不了验证。
+	if strings.EqualFold(res.Mitigated, "challenge") {
+		return ErrHumanVerification
 	}
 	if res.Status == 401 || res.Status == 403 {
 		return ErrLoginExpired
@@ -59,10 +74,12 @@ func (claudeWebProvider) Info() ProviderInfo {
 }
 func (claudeWebProvider) LoginURL() string { return "https://claude.ai/settings/usage" }
 
+// claudeUsageScript 在已登录的 claude.ai 页面内读取组织与用量接口。
+const claudeUsageScript = `(async()=>{` + readBodyScript + `const o=await fetch('/api/organizations',{credentials:'include',cache:'no-store'});if(!o.ok)return JSON.stringify({status:o.status,cf:__cf(o),body:null});const orgs=await __read(o);const id=Array.isArray(orgs)&&orgs[0]&&(orgs[0].uuid||orgs[0].id);if(!id)return JSON.stringify({status:404,body:null});const r=await fetch('/api/organizations/'+encodeURIComponent(id)+'/usage',{credentials:'include',cache:'no-store'});return JSON.stringify({status:r.status,cf:__cf(r),body:await __read(r)})})()`
+
 func (p claudeWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
-	const script = `(async()=>{const o=await fetch('/api/organizations',{credentials:'include',cache:'no-store'});if(!o.ok)return JSON.stringify({status:o.status,body:null});const orgs=await o.json();const id=Array.isArray(orgs)&&orgs[0]&&(orgs[0].uuid||orgs[0].id);if(!id)return JSON.stringify({status:404,body:null});const r=await fetch('/api/organizations/'+encodeURIComponent(id)+'/usage',{credentials:'include',cache:'no-store'});return JSON.stringify({status:r.status,body:await r.json()})})()`
 	var body map[string]json.RawMessage
-	if err := browserFetch(qc, p.LoginURL(), script, &body); err != nil {
+	if err := browserFetch(qc, p.LoginURL(), claudeUsageScript, &body); err != nil {
 		return nil, err
 	}
 	snap := &Snapshot{Provider: "claude-web", Plan: Msg("provider.claude-web.name"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
@@ -102,7 +119,7 @@ func (codexWebProvider) Info() ProviderInfo {
 func (codexWebProvider) LoginURL() string { return "https://chatgpt.com/" }
 
 func (p codexWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
-	const script = `(async()=>{const s=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!s.ok)return JSON.stringify({status:s.status,body:null});const session=await s.json();if(!session.accessToken)return JSON.stringify({status:401,body:null});const r=await fetch('/backend-api/wham/usage',{credentials:'include',cache:'no-store',headers:{Authorization:'Bearer '+session.accessToken}});return JSON.stringify({status:r.status,body:await r.json()})})()`
+	script := `(async()=>{` + readBodyScript + `const s=await fetch('/api/auth/session',{credentials:'include',cache:'no-store'});if(!s.ok)return JSON.stringify({status:s.status,cf:__cf(s),body:null});const session=await __read(s);if(!session||!session.accessToken)return JSON.stringify({status:401,body:null});const r=await fetch('/backend-api/wham/usage',{credentials:'include',cache:'no-store',headers:{Authorization:'Bearer '+session.accessToken}});return JSON.stringify({status:r.status,cf:__cf(r),body:await __read(r)})})()`
 	var body struct {
 		Plan      string `json:"plan_type"`
 		RateLimit struct {
@@ -153,7 +170,7 @@ func (cursorWebProvider) Info() ProviderInfo {
 func (cursorWebProvider) LoginURL() string { return "https://cursor.com/dashboard" }
 
 func (p cursorWebProvider) Query(qc *QueryContext) (*Snapshot, error) {
-	const script = `(async()=>{const r=await fetch('/api/usage-summary',{credentials:'include',cache:'no-store'});return JSON.stringify({status:r.status,body:await r.json()})})()`
+	script := `(async()=>{` + readBodyScript + `const r=await fetch('/api/usage-summary',{credentials:'include',cache:'no-store'});return JSON.stringify({status:r.status,cf:__cf(r),body:await __read(r)})})()`
 	var body map[string]any
 	if err := browserFetch(qc, p.LoginURL(), script, &body); err != nil {
 		return nil, err

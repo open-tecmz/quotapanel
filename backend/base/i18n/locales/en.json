@@ -38,6 +38,7 @@
   "error.browser.invalid-browser-response-format": "Invalid browser response format: %w",
   "error.browser.invalid-quota-response-format": "Invalid quota response format: %w",
   "error.browser.login-window-not-ready-yet": "The login window is not ready yet",
+  "error.browser.human-verification-required": "The site is asking for human verification. Complete it in the login window, then verify login again. If it keeps repeating, your network may be flagged as automated; try another node",
   "error.browser.provider-page-has-not-been-reached": "The provider page has not been reached (current address: %s); finish signing in in the login window and try again",
   "error.browser.query-unavailable": "Browser query is unavailable",
   "error.browser.quota-endpoint-returned-no-data": "The quota endpoint returned no data",

@@ -38,6 +38,8 @@ type browserAccount struct {
 	// authFailedAt 记录最近一次站点判定登录失效的时间；置位后自动查询跳过该账号，
 	// 直到重新登录或手动查询成功，避免每个轮询周期都重新拉起浏览器。
 	authFailedAt time.Time
+	// pauseUntil 在站点要求人机验证后暂停自动查询，避免每轮轮询都去撞验证。
+	pauseUntil time.Time
 }
 
 func (a *browserAccount) track(cmd *exec.Cmd, headless bool) {
@@ -69,6 +71,30 @@ const profileCookieExtendFile = ".quotapanel-cookies-extended.json"
 // cookieLifetime 是会话级 Cookie 落盘后的有效期。只要用户没有主动退出登录，
 // 每次查询成功都会重新续到这个期限，登录态不会因为应用重启或浏览器关闭而丢失。
 const cookieLifetime = 400 * 24 * time.Hour
+
+// 人机验证的等待时长：无头会话几乎不可能自己通过，短暂等待非交互验证即可；
+// 可见窗口留给用户点击，等待时间更长。
+var (
+	challengeWaitHeadless = 6 * time.Second
+	challengeWaitVisible  = 60 * time.Second
+)
+
+// Suspend 暂停该账号的自动查询。站点要求人机验证时使用：
+// 登录态本身可能仍然有效，只是当前请求被判为自动化，等用户处理完再恢复即可。
+func (m *BrowserSessionManager) Suspend(id uint, d time.Duration) {
+	acc := m.account(id)
+	acc.mu.Lock()
+	acc.pauseUntil = time.Now().Add(d)
+	acc.mu.Unlock()
+}
+
+// WindowOpen 报告该账号当前是否有可见的浏览器窗口（用户正在登录或完成验证）。
+func (m *BrowserSessionManager) WindowOpen(id uint) bool {
+	acc := m.account(id)
+	acc.mu.Lock()
+	defer acc.mu.Unlock()
+	return acc.cmd != nil && !acc.headless
+}
 
 // killProfileBrowsers 结束仍占用该 profile 的浏览器进程。
 // 部分站点登录窗口关闭后进程可能残留，导致后续无头会话因 profile 被锁而启动失败。
@@ -193,8 +219,9 @@ func (m *BrowserSessionManager) HasSession(id uint) bool {
 	acc := m.account(id)
 	acc.mu.Lock()
 	authFailed := !acc.authFailedAt.IsZero()
+	paused := time.Now().Before(acc.pauseUntil)
 	acc.mu.Unlock()
-	if authFailed {
+	if authFailed || paused {
 		return false
 	}
 	now := time.Now().Unix()
@@ -234,12 +261,66 @@ func browserExecutable() (string, error) {
 	return "", fmt.Errorf("%s", T("error.browser.chrome-edge-not-found-install-browser"))
 }
 
+// browserUserAgentCache 缓存各浏览器可执行文件对应的 UA，避免每次启动都问一次版本号。
+var browserUserAgentCache sync.Map
+
+// browserUserAgent 返回与可见窗口一致的 Chrome UA。
+// 无头 Chrome 默认在 UA 里带 HeadlessChrome，Cloudflare 会直接按自动化处理；
+// 并且 UA 与可见窗口不一致会让窗口里拿到的 cf_clearance 无法在取数会话复用，
+// 用户于是被要求反复做同一道人机验证。取不到版本号时返回空串，即不覆盖默认 UA。
+func browserUserAgent(path string) string {
+	if cached, ok := browserUserAgentCache.Load(path); ok {
+		return cached.(string)
+	}
+	ua := buildBrowserUserAgent(path)
+	browserUserAgentCache.Store(path, ua)
+	return ua
+}
+
+// browserVersionPattern 匹配浏览器 --version 输出里的四段式版本号。
+var browserVersionPattern = regexp.MustCompile(`(\d+)\.\d+\.\d+\.\d+`)
+
+// buildBrowserUserAgent 按浏览器版本号拼出标准 UA：
+// Chrome 的 UA 只带主版本号（如 Chrome/156.0.0.0），补零与真实浏览器保持一致。
+func buildBrowserUserAgent(path string) string {
+	out, err := exec.Command(path, "--version").Output()
+	if err != nil {
+		return ""
+	}
+	match := browserVersionPattern.FindStringSubmatch(string(out))
+	if len(match) < 2 {
+		return ""
+	}
+	version := match[1] + ".0.0.0"
+	platform := "X11; Linux x86_64"
+	switch runtime.GOOS {
+	case "windows":
+		platform = "Windows NT 10.0; Win64; x64"
+	case "darwin":
+		platform = "Macintosh; Intel Mac OS X 10_15_7"
+	}
+	ua := "Mozilla/5.0 (" + platform + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + version + " Safari/537.36"
+	if strings.Contains(strings.ToLower(filepath.Base(path)), "edge") {
+		ua += " Edg/" + version
+	}
+	return ua
+}
+
+// withUserAgent 在启动参数末尾追加统一的 UA，让无头会话与可见窗口无法被 UA 区分。
+func withUserAgent(path string, args ...string) []string {
+	if ua := browserUserAgent(path); ua != "" {
+		return append(args, "--user-agent="+ua)
+	}
+	return args
+}
+
 func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
 	acc := m.account(id)
 	acc.mu.Lock()
 	defer acc.mu.Unlock()
 	// 重新打开登录窗口即视为重新登录，清除此前的失效标记。
 	acc.authFailedAt = time.Time{}
+	acc.pauseUntil = time.Time{}
 	path, err := browserExecutable()
 	if err != nil {
 		return err
@@ -255,7 +336,8 @@ func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
 	// 清理可能残留的浏览器进程与锁文件，确保登录窗口能正常打开
 	killProfileBrowsers(profile)
 	cleanProfileLocks(profile)
-	cmd := exec.Command(path, "--app="+pageURL, "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check")
+	args := withUserAgent(path, "--app="+pageURL, "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check")
+	cmd := exec.Command(path, args...)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf(T("error.browser.failed-to-open-login-window"), err)
 	}
@@ -279,6 +361,7 @@ func (m *BrowserSessionManager) Complete(id uint) {
 	}
 	acc.loginPending = false
 	acc.authFailedAt = time.Time{}
+	acc.pauseUntil = time.Time{}
 	acc.mu.Unlock()
 }
 
@@ -313,10 +396,16 @@ func (m *BrowserSessionManager) watchLogin(id uint, pageURL string) {
 			}
 			_ = json.Unmarshal(raw["result"], &res)
 			if strings.HasPrefix(res.Result.Value, pageURL) {
+				// 目标地址也可能只是验证页占位，此时还没真正登录成功，先不落盘。
+				if state, perr := evalPageState(conn, 2); perr == nil && state.Challenge {
+					_ = conn.Close()
+					continue
+				}
 				_ = conn.SetReadDeadline(time.Now().Add(6 * time.Second))
 				saveProfileCookies(profile, conn)
 				acc.mu.Lock()
 				acc.loginPending = false
+				acc.pauseUntil = time.Time{}
 				acc.mu.Unlock()
 				logging.Info("quota browser: account=%d 已检测到登录并保存会话", id)
 				_ = conn.Close()
@@ -354,8 +443,11 @@ func (m *BrowserSessionManager) stopHeadless(acc *browserAccount, profile string
 	if !acc.headless {
 		return
 	}
-	acc.headless = false
 	m.stopBrowser(acc, profile)
+	// stopBrowser 返回时子进程已退出，但回收协程可能还没清空 cmd；
+	// 这里一并清空，避免把刚关掉的无头会话误当成可见窗口。
+	acc.headless = false
+	acc.cmd = nil
 }
 
 func (m *BrowserSessionManager) stopBrowser(acc *browserAccount, profile string) {
@@ -454,7 +546,7 @@ func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile string
 	// 结束占用 profile 的残留进程并清理锁，否则无头会话会因 profile 被锁而启动失败
 	killProfileBrowsers(profile)
 	cleanProfileLocks(profile)
-	cmd := exec.Command(path, "--headless=new", "--disable-gpu", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "about:blank")
+	cmd := exec.Command(path, withUserAgent(path, "--headless=new", "--disable-gpu", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "about:blank")...)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
@@ -507,6 +599,7 @@ func (m *BrowserSessionManager) Run(id uint, pageURL, script string) (string, er
 		value, err := m.runOnce(acc, profile, pageURL, script, id)
 		if err == nil {
 			acc.authFailedAt = time.Time{}
+			acc.pauseUntil = time.Time{}
 			return value, nil
 		}
 		lastErr = err
@@ -528,6 +621,112 @@ func isTransientCDPError(err error) bool {
 	return strings.Contains(msg, "navigated or closed") || strings.Contains(msg, "-32000")
 }
 
+// pageState 是页面探测结果：是否停在人机验证页，以及当前地址与加载状态。
+type pageState struct {
+	Challenge bool   `json:"challenge"`
+	Title     string `json:"title"`
+	Href      string `json:"href"`
+	Ready     string `json:"ready"`
+}
+
+// challengeProbeJS 识别 Cloudflare 人机验证页。只认站点自身的标记，
+// 避免把普通页面里出现的「verify」字眼误判成验证页。
+const challengeProbeJS = `(()=>{const t=(document.title||'').toLowerCase();const marker=!!document.querySelector('#challenge-form,#challenge-stage,#cf-challenge-running,#cf-please-wait');const title=['just a moment','attention required','verify you are human','请稍候','确认您是真人'].some(k=>t.indexOf(k)>=0);return JSON.stringify({challenge:marker||title||typeof window._cf_chl_opt!=='undefined',title:document.title,href:location.href,ready:document.readyState})})()`
+
+// evalPageState 在页面里求值一次探测脚本。
+func evalPageState(conn *websocket.Conn, id int) (pageState, error) {
+	raw, err := cdpCall(conn, id, "Runtime.evaluate", map[string]any{"expression": challengeProbeJS, "returnByValue": true})
+	if err != nil {
+		return pageState{}, err
+	}
+	var res struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw["result"], &res); err != nil {
+		return pageState{}, err
+	}
+	var state pageState
+	if err := json.Unmarshal([]byte(res.Result.Value), &state); err != nil {
+		return pageState{}, err
+	}
+	return state, nil
+}
+
+// waitChallengeCleared 等待验证页消失：非交互验证会自行通过，
+// 可见窗口则由用户点一下完成。返回最后一次探测到的页面状态。
+func waitChallengeCleared(conn *websocket.Conn, limit time.Duration, startID int) (pageState, bool) {
+	deadline := time.Now().Add(limit)
+	var last pageState
+	for id := startID; ; id++ {
+		if state, err := evalPageState(conn, id); err == nil {
+			last = state
+			if !state.Challenge && state.Ready == "complete" {
+				return state, true
+			}
+		}
+		if time.Now().After(deadline) {
+			return last, false
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+}
+
+// settleChallenge 处理页面停在验证页的情况：可见窗口等用户完成验证，
+// 无头会话只短暂等待非交互验证。handled 表示本次确实停在验证页；
+// err 为 ErrHumanVerification 时说明验证没有通过。
+func (m *BrowserSessionManager) settleChallenge(acc *browserAccount, conn *websocket.Conn, id uint) (handled bool, err error) {
+	state, probeErr := evalPageState(conn, 90)
+	if probeErr != nil || !state.Challenge {
+		return false, nil
+	}
+	limit := challengeWaitHeadless
+	if !acc.headless {
+		limit = challengeWaitVisible
+	}
+	logging.Info("quota browser: account=%d 站点要求人机验证（%s），最多等待 %s", id, state.Title, limit)
+	_ = conn.SetReadDeadline(time.Now().Add(limit + 30*time.Second))
+	final, cleared := waitChallengeCleared(conn, limit, 110)
+	_ = conn.SetReadDeadline(time.Now().Add(30 * time.Second))
+	if !cleared {
+		logging.Warn("quota browser: account=%d 未通过人机验证（%s %s）", id, final.Title, final.Href)
+		return true, ErrHumanVerification
+	}
+	return true, nil
+}
+
+// waitPageReady 等待页面稳定：连续两次地址与 readyState 都符合，避免在跳转过程中求值。
+func waitPageReady(conn *websocket.Conn, expected string) (bool, string) {
+	lastState := ""
+	stable := 0
+	for i := 0; i < 60; i++ {
+		raw, err := cdpCall(conn, 10+i, "Runtime.evaluate", map[string]any{"expression": "location.href + '|' + document.readyState", "returnByValue": true})
+		if err == nil {
+			var state struct {
+				Result struct {
+					Value string `json:"value"`
+				} `json:"result"`
+			}
+			_ = json.Unmarshal(raw["result"], &state)
+			lastState = state.Result.Value
+			if strings.HasPrefix(state.Result.Value, expected) && strings.HasSuffix(state.Result.Value, "|complete") {
+				stable++
+				if stable >= 2 {
+					return true, lastState
+				}
+			} else {
+				stable = 0
+			}
+		} else {
+			stable = 0
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	return false, lastState
+}
+
+// runOnce 在单个浏览器目标里完成一次页面等待与脚本求值。
 func (m *BrowserSessionManager) runOnce(acc *browserAccount, profile, pageURL, script string, id uint) (string, error) {
 	target, err := m.ensureTarget(acc, profile)
 	if err != nil {
@@ -559,33 +758,19 @@ func (m *BrowserSessionManager) runOnce(acc *browserAccount, profile, pageURL, s
 	}
 	expected := wanted.Scheme + "://" + wanted.Host + wanted.Path
 
-	// 等待页面稳定：连续两次地址与 readyState 都符合，避免在跳转过程中求值
-	ready := false
-	lastState := ""
-	stable := 0
-	for i := 0; i < 60; i++ {
-		raw, err := cdpCall(conn, 10+i, "Runtime.evaluate", map[string]any{"expression": "location.href + '|' + document.readyState", "returnByValue": true})
-		if err == nil {
-			var state struct {
-				Result struct {
-					Value string `json:"value"`
-				} `json:"result"`
+	ready, lastState := waitPageReady(conn, expected)
+	challenged, err := m.settleChallenge(acc, conn, id)
+	if err != nil {
+		return "", err
+	}
+	if !ready && challenged {
+		// 验证通过后页面可能被跳到其他地址，重新导航再等一次。
+		if _, nerr := cdpCall(conn, 96, "Page.navigate", map[string]any{"url": pageURL}); nerr == nil || isTransientCDPError(nerr) {
+			ready, lastState = waitPageReady(conn, expected)
+			if _, err := m.settleChallenge(acc, conn, id); err != nil {
+				return "", err
 			}
-			_ = json.Unmarshal(raw["result"], &state)
-			lastState = state.Result.Value
-			if strings.HasPrefix(state.Result.Value, expected) && strings.HasSuffix(state.Result.Value, "|complete") {
-				stable++
-				if stable >= 2 {
-					ready = true
-					break
-				}
-			} else {
-				stable = 0
-			}
-		} else {
-			stable = 0
 		}
-		time.Sleep(300 * time.Millisecond)
 	}
 	if !ready {
 		logging.Warn("quota browser: account=%d 未进入目标页面（当前 %s）", id, lastState)

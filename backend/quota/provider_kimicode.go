@@ -35,8 +35,12 @@ type kimiCodeUsage struct {
 }
 
 func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
+	return queryKimiCode(qc, "https://api.kimi.com/coding/v1/usages")
+}
+
+func queryKimiCode(qc *QueryContext, usageURL string) (*Snapshot, error) {
 	var resp kimiCodeUsage
-	if err := httpGetJSON("https://api.kimi.com/coding/v1/usages", map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}, &resp); err != nil {
+	if err := httpGetJSON(usageURL, map[string]string{"Authorization": "Bearer " + strings.TrimSpace(qc.Account.Key)}, &resp); err != nil {
 		return nil, err
 	}
 	snap := &Snapshot{Provider: "kimi-code", Plan: Lit("Kimi Coding Plan"), Status: "ok", Windows: []Window{}, Balances: []Stat{}, Stats: []Stat{}, UpdatedAt: now()}
@@ -53,15 +57,15 @@ func (kimiCodeProvider) Query(qc *QueryContext) (*Snapshot, error) {
 		}
 		snap.Windows = append(snap.Windows, Window{Key: key, Label: label, Percent: percent, Status: status, Detail: Lit(fmt.Sprintf("%.0f / %.0f", used, limit)), ResetAt: formatISODisplay(reset)})
 	}
-	used, _ := strconv.ParseFloat(resp.Usage.Used, 64)
-	limit, _ := strconv.ParseFloat(resp.Usage.Limit, 64)
-	add("weekly", Msg("quota.window.weekly"), used, limit, resp.Usage.ResetTime)
 	for i, w := range resp.Limits {
 		limit, _ := strconv.ParseFloat(w.Detail.Limit, 64)
 		remaining, _ := strconv.ParseFloat(w.Detail.Remaining, 64)
 		label := kimiWindowLabel(w.Window.Duration, w.Window.TimeUnit)
 		add(fmt.Sprintf("window-%d", i), Lit(label), max(0, limit-remaining), limit, w.Detail.ResetTime)
 	}
+	used, _ := strconv.ParseFloat(resp.Usage.Used, 64)
+	limit, _ := strconv.ParseFloat(resp.Usage.Limit, 64)
+	add("weekly", Msg("quota.window.weekly"), used, limit, resp.Usage.ResetTime)
 	if len(snap.Windows) == 0 {
 		return nil, fmt.Errorf("%s", T("error.kimicode.kimi-returned-no-coding-plan-usage"))
 	}

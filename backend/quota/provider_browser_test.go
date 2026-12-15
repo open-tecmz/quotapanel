@@ -1,6 +1,9 @@
 package quota
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 type fixtureBrowser struct{ response string }
 
@@ -39,5 +42,14 @@ func TestBrowserProviderExpiredLogin(t *testing.T) {
 	_, err := codexWebProvider{}.Query(&QueryContext{Account: &Account{ID: 1}, Browser: fixtureBrowser{`{"status":401,"body":null}`}})
 	if err == nil {
 		t.Fatal("过期会话未提示重新登录")
+	}
+}
+
+// TestBrowserProviderHumanVerification 验证接口被 Cloudflare 拦下时
+// 提示做人机验证，而不是让用户反复重新登录。
+func TestBrowserProviderHumanVerification(t *testing.T) {
+	_, err := claudeWebProvider{}.Query(&QueryContext{Account: &Account{ID: 1}, Browser: fixtureBrowser{`{"status":403,"cf":"challenge","body":null}`}})
+	if !errors.Is(err, ErrHumanVerification) {
+		t.Fatalf("被 Cloudflare 拦下时应返回人机验证错误，实际: %v", err)
 	}
 }

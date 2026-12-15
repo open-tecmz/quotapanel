@@ -2,6 +2,7 @@ package quota
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -319,5 +320,157 @@ func TestProfileTaskkillFilterKeepsProfileBoundary(t *testing.T) {
 	want := `COMMANDLINE eq "*--user-data-dir=C:\data\quota-browser\1 *"`
 	if got != want {
 		t.Fatalf("过滤条件不正确: %s", got)
+	}
+}
+
+// shortChallengeWait 把验证等待压到测试可接受的长度。
+func shortChallengeWait(t *testing.T) {
+	t.Helper()
+	prevHeadless, prevVisible := challengeWaitHeadless, challengeWaitVisible
+	challengeWaitHeadless, challengeWaitVisible = 200*time.Millisecond, 200*time.Millisecond
+	t.Cleanup(func() {
+		challengeWaitHeadless, challengeWaitVisible = prevHeadless, prevVisible
+	})
+}
+
+// challengePage 返回 Cloudflare 验证页的典型结构（标题 + 挑战容器 + 全局标记）。
+const challengePage = `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="cf-challenge-running"></div><script>window._cf_chl_opt={}</script></body></html>`
+
+// TestHeadlessBrowserUsesStandardUserAgent 验证无头会话不再暴露 HeadlessChrome：
+// 该标识会被 Cloudflare 直接判定为自动化，且与可见窗口的 UA 不一致，
+// 导致可见窗口里通过的 cf_clearance 无法在取数会话中复用。
+func TestHeadlessBrowserUsesStandardUserAgent(t *testing.T) {
+	if _, err := browserExecutable(); err != nil {
+		t.Skip(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "<html><head><title>ua</title></head><body>ua</body></html>")
+	}))
+	defer server.Close()
+
+	manager := NewBrowserSessionManager(t.TempDir())
+	defer manager.Close()
+	ua, err := manager.Run(41, server.URL, `navigator.userAgent`)
+	if err != nil {
+		t.Fatalf("查询失败: %v", err)
+	}
+	if strings.Contains(strings.ToLower(ua), "headless") {
+		t.Fatalf("无头查询不应暴露 Headless 标识: %s", ua)
+	}
+	if !strings.Contains(ua, "Chrome/") {
+		t.Fatalf("查询应使用标准 Chrome UA: %s", ua)
+	}
+}
+
+// TestRunReportsHumanVerificationOnChallengePage 验证停在验证页时返回「需要人机验证」，
+// 而不是把页面当成正常页面继续执行取数。
+func TestRunReportsHumanVerificationOnChallengePage(t *testing.T) {
+	if _, err := browserExecutable(); err != nil {
+		t.Skip(err)
+	}
+	shortChallengeWait(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, challengePage)
+	}))
+	defer server.Close()
+
+	manager := NewBrowserSessionManager(t.TempDir())
+	defer manager.Close()
+	_, err := manager.Run(42, server.URL+"/usage", `"never-runs"`)
+	if !errors.Is(err, ErrHumanVerification) {
+		t.Fatalf("验证页应返回人机验证错误，实际: %v", err)
+	}
+}
+
+// TestBrowserFetchDetectsMitigatedChallenge 验证接口被 Cloudflare 拦下（cf-mitigated: challenge）时
+// 归类为人机验证，而不是登录失效。
+func TestBrowserFetchDetectsMitigatedChallenge(t *testing.T) {
+	if _, err := browserExecutable(); err != nil {
+		t.Skip(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/usage" {
+			fmt.Fprint(w, "<html><head><title>usage</title></head><body>usage</body></html>")
+			return
+		}
+		w.Header().Set("cf-mitigated", "challenge")
+		http.Error(w, challengePage, http.StatusForbidden)
+	}))
+	defer server.Close()
+
+	manager := NewBrowserSessionManager(t.TempDir())
+	defer manager.Close()
+	qc := &QueryContext{Account: &Account{ID: 43}, Browser: manager}
+	var out map[string]json.RawMessage
+	err := browserFetch(qc, server.URL+"/usage", claudeUsageScript, &out)
+	if !errors.Is(err, ErrHumanVerification) {
+		t.Fatalf("被 Cloudflare 拦下时应返回人机验证错误，实际: %v", err)
+	}
+}
+
+// TestSuspendSkipsAutoQuery 验证触发人机验证后暂停自动查询，重新登录后恢复。
+func TestSuspendSkipsAutoQuery(t *testing.T) {
+	manager := NewBrowserSessionManager(t.TempDir())
+	profile := manager.profile(51)
+	if err := os.MkdirAll(profile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal([]map[string]any{{"name": "sid", "value": "x", "expires": float64(time.Now().Add(time.Hour).Unix())}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profile, profileCookieFile), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !manager.HasSession(51) {
+		t.Fatal("Cookie 有效时应参与自动查询")
+	}
+	manager.Suspend(51, time.Minute)
+	if manager.HasSession(51) {
+		t.Fatal("触发人机验证后应暂停自动查询")
+	}
+	manager.Complete(51)
+	if !manager.HasSession(51) {
+		t.Fatal("重新登录后应恢复自动查询")
+	}
+}
+
+// TestWindowOpenReportsVisibleWindow 验证可以区分「可见登录窗口」与无头会话。
+func TestWindowOpenReportsVisibleWindow(t *testing.T) {
+	if _, err := browserExecutable(); err != nil {
+		t.Skip(err)
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "<html><head><title>ok</title></head><body>ok</body></html>")
+	}))
+	defer server.Close()
+
+	manager := NewBrowserSessionManager(t.TempDir())
+	defer manager.Close()
+	if manager.WindowOpen(61) {
+		t.Fatal("没有窗口时不应报告可见窗口")
+	}
+	if _, err := manager.Run(61, server.URL, `document.title`); err != nil {
+		t.Fatal(err)
+	}
+	if manager.WindowOpen(61) {
+		t.Fatal("无头查询结束后不应保留可见窗口")
+	}
+}
+
+// TestWithUserAgentCoversHeadlessBrand 验证启动参数里的 UA 覆盖：
+// 无头与可见窗口必须使用同一个标准 UA，否则 cf_clearance 无法复用。
+func TestWithUserAgentCoversHeadlessBrand(t *testing.T) {
+	path, err := browserExecutable()
+	if err != nil {
+		t.Skip(err)
+	}
+	joined := strings.Join(withUserAgent(path, "--headless=new"), " ")
+	if !strings.Contains(joined, "--user-agent=") {
+		t.Fatalf("启动参数应带 --user-agent: %s", joined)
+	}
+	if strings.Contains(strings.ToLower(joined), "headlesschrome") {
+		t.Fatalf("UA 不应带 Headless 标识: %s", joined)
 	}
 }

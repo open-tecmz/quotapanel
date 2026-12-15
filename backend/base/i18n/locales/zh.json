@@ -38,6 +38,7 @@
   "error.browser.invalid-browser-response-format": "浏览器响应格式错误: %w",
   "error.browser.invalid-quota-response-format": "额度响应格式错误: %w",
   "error.browser.login-window-not-ready-yet": "登录窗口尚未准备好",
+  "error.browser.human-verification-required": "站点要求人机验证，请在登录窗口完成验证后重新点击「验证登录」。反复弹出通常是当前网络被判定为自动化，换一个节点再试",
   "error.browser.provider-page-has-not-been-reached": "尚未进入供应商页面（当前地址：%s），请在登录窗口完成登录后重试",
   "error.browser.query-unavailable": "浏览器查询不可用",
   "error.browser.quota-endpoint-returned-no-data": "额度接口未返回数据",

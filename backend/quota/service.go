@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"quotapanel/backend/base/db"
+	"quotapanel/backend/base/logging"
 
 	"gorm.io/gorm"
 )
@@ -50,6 +51,18 @@ type sessionReporter interface{ HasSession(id uint) bool }
 // sessionInvalidator 由浏览器会话管理器实现：站点判定登录失效后暂停该账号的自动查询。
 type sessionInvalidator interface{ Invalidate(id uint) }
 
+// sessionPauser 由浏览器会话管理器实现：站点要求人机验证后暂停该账号的自动查询。
+type sessionPauser interface {
+	Suspend(id uint, d time.Duration)
+}
+
+// sessionWindowReporter 由浏览器会话管理器实现：报告账号是否已有可见的登录窗口。
+type sessionWindowReporter interface{ WindowOpen(id uint) bool }
+
+// humanVerificationPause 是人机验证后的自动查询冷静期：
+// 期间不再拉起浏览器去撞验证，用户完成验证（打开/验证登录）后立即恢复。
+const humanVerificationPause = 30 * time.Minute
+
 // canAutoQuery 判断账号是否应参与自动全量查询：
 // 示例账号与「尚未登录的浏览器类账号」都跳过——前者凭证无效，
 // 后者查不出结果且会启动无头浏览器；单账号显式查询不受此限制。
@@ -76,6 +89,37 @@ func (s *Service) reportQueryError(acc *Account, err error) {
 	}
 	if inv, ok := s.browser.(sessionInvalidator); ok {
 		inv.Invalidate(acc.ID)
+	}
+}
+
+// reportHumanVerification 处理站点要求人机验证的情况：
+// 先暂停自动查询避免每个轮询周期都去撞验证；手动查询时把登录窗口打开，
+// 让用户直接在窗口里完成验证，完成后点「验证登录」即可恢复取数。
+func (s *Service) reportHumanVerification(acc *Account, manual bool) {
+	if manual {
+		s.openLoginWindow(acc)
+	}
+	if p, ok := s.browser.(sessionPauser); ok {
+		p.Suspend(acc.ID, humanVerificationPause)
+	}
+}
+
+// openLoginWindow 为需要人机验证的账号打开可见窗口；已有窗口时直接复用，
+// 避免把用户正在操作的验证页关掉重新加载。
+func (s *Service) openLoginWindow(acc *Account) {
+	if r, ok := s.browser.(sessionWindowReporter); ok && r.WindowOpen(acc.ID) {
+		return
+	}
+	p, ok := GetProvider(acc.Provider)
+	if !ok {
+		return
+	}
+	login, ok := p.(interface{ LoginURL() string })
+	if !ok {
+		return
+	}
+	if err := s.browser.Open(acc.ID, login.LoginURL()); err != nil {
+		logging.Warn("quota service: 打开人机验证窗口失败: %v", err)
 	}
 }
 
@@ -271,7 +315,7 @@ func (s *Service) QueryAccount(id uint) (*Snapshot, error) {
 	if err := db.DB().First(&acc, id).Error; err != nil {
 		return nil, fmt.Errorf(T("error.service.account-not-found"), id)
 	}
-	return s.query(&acc)
+	return s.query(&acc, true)
 }
 
 // TestCustom 用尚未保存的 Custom API 配置发起一次真实查询，供表单「测试配置」预览。
@@ -328,7 +372,7 @@ func (s *Service) QueryAll(stagger time.Duration) ([]*Snapshot, error) {
 			time.Sleep(stagger)
 		}
 		first = false
-		snap, err := s.query(&accounts[i])
+		snap, err := s.query(&accounts[i], false)
 		if err != nil {
 			snap = &Snapshot{
 				AccountID: accounts[i].ID,
@@ -342,7 +386,9 @@ func (s *Service) QueryAll(stagger time.Duration) ([]*Snapshot, error) {
 	return out, nil
 }
 
-func (s *Service) query(acc *Account) (*Snapshot, error) {
+// query 执行单个账号的查询。manual 表示用户主动查询（含「验证登录」），
+// 主动查询遇到人机验证时会把登录窗口打开，自动轮询只在后台暂停。
+func (s *Service) query(acc *Account, manual bool) (*Snapshot, error) {
 	p, ok := GetProvider(acc.Provider)
 	if !ok {
 		return nil, fmt.Errorf(T("error.service.unknown-provider"), acc.Provider)
@@ -352,7 +398,11 @@ func (s *Service) query(acc *Account) (*Snapshot, error) {
 	}
 	snap, err := p.Query(&QueryContext{Account: acc, Browser: s.browser, Context: context.Background()})
 	if err != nil {
-		s.reportQueryError(acc, err)
+		if errors.Is(err, ErrHumanVerification) {
+			s.reportHumanVerification(acc, manual)
+		} else {
+			s.reportQueryError(acc, err)
+		}
 		return nil, err
 	}
 	snap.AccountID = acc.ID

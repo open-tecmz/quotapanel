@@ -108,6 +108,47 @@ func TestReportQueryErrorPausesAutoQuery(t *testing.T) {
 	}
 }
 
+// verifyBrowser 记录人机验证相关的处理：暂停自动查询、打开验证窗口。
+type verifyBrowser struct {
+	sessionBrowser
+	suspended uint
+	opened    uint
+	window    bool
+}
+
+func (b *verifyBrowser) Suspend(id uint, _ time.Duration) { b.suspended = id }
+func (b *verifyBrowser) WindowOpen(uint) bool             { return b.window }
+func (b *verifyBrowser) Open(id uint, _ string) error     { b.opened = id; return nil }
+
+// TestReportHumanVerification 验证人机验证的处理：自动查询只暂停不弹窗，
+// 手动查询会打开验证窗口，窗口已开时不再重开。
+func TestReportHumanVerification(t *testing.T) {
+	auto := &verifyBrowser{}
+	s := NewService()
+	s.SetBrowserRunner(auto)
+	s.reportHumanVerification(&Account{ID: 9, Provider: "claude-web"}, false)
+	if auto.suspended != 9 {
+		t.Fatalf("自动查询遇到验证也应暂停账号 9，实际 %d", auto.suspended)
+	}
+	if auto.opened != 0 {
+		t.Fatalf("自动查询不应弹出验证窗口，实际打开 %d", auto.opened)
+	}
+
+	manual := &verifyBrowser{}
+	s.SetBrowserRunner(manual)
+	s.reportHumanVerification(&Account{ID: 10, Provider: "claude-web"}, true)
+	if manual.opened != 10 || manual.suspended != 10 {
+		t.Fatalf("手动查询应打开验证窗口并暂停，实际 opened=%d suspended=%d", manual.opened, manual.suspended)
+	}
+
+	opened := &verifyBrowser{window: true}
+	s.SetBrowserRunner(opened)
+	s.reportHumanVerification(&Account{ID: 11, Provider: "claude-web"}, true)
+	if opened.opened != 0 {
+		t.Fatalf("已有验证窗口时不应重开，实际打开 %d", opened.opened)
+	}
+}
+
 // TestAddAccountAppendsAndReorder 验证新账号追加在末尾、可自定义排序并持久化。
 func TestAddAccountAppendsAndReorder(t *testing.T) {
 	setupQuotaDB(t)
