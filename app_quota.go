@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/base64"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"quotapanel/backend/base/platform"
 	"quotapanel/backend/quota"
@@ -84,6 +86,57 @@ func (a *App) quotaCall(name string, decode func(interface{}) error) (interface{
 			return nil, err
 		}
 		return nil, a.quotaSvc.DeleteAccount(p.ID)
+
+	case "quota.exportAccounts":
+		var p struct {
+			IncludeKeys bool `json:"includeKeys"`
+		}
+		if err := decode(&p); err != nil {
+			return nil, err
+		}
+		data, err := a.quotaSvc.ExportAccounts(p.IncludeKeys)
+		if err != nil {
+			return nil, err
+		}
+		filename := fmt.Sprintf("quotapanel-accounts-%s.json", time.Now().Format("20060102-150405"))
+		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+			Title:           quota.T("app.quota.export-accounts"),
+			DefaultFilename: filename,
+			Filters:         []runtime.FileFilter{{DisplayName: quota.T("app.quota.json-file"), Pattern: "*.json"}},
+		})
+		if err != nil {
+			return nil, err
+		}
+		if path == "" {
+			return false, nil
+		}
+		// 文件中可能包含密钥（勾选 includeKeys 时），权限只开给当前用户。
+		if err := os.WriteFile(path, data, 0o600); err != nil {
+			return nil, fmt.Errorf(quota.T("error.app.quota.export-write-failed"), err)
+		}
+		return true, nil
+
+	case "quota.importAccounts":
+		path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+			Title:   quota.T("app.quota.import-accounts"),
+			Filters: []runtime.FileFilter{{DisplayName: quota.T("app.quota.json-file"), Pattern: "*.json"}},
+		})
+		if err != nil {
+			return nil, err
+		}
+		if path == "" {
+			return quota.ImportResult{Cancelled: true}, nil
+		}
+		f, err := os.Open(path)
+		if err != nil {
+			return nil, fmt.Errorf(quota.T("error.app.quota.import-read-failed"), err)
+		}
+		defer f.Close()
+		data, err := io.ReadAll(io.LimitReader(f, quota.MaxImportSize+1))
+		if err != nil {
+			return nil, fmt.Errorf(quota.T("error.app.quota.import-read-failed"), err)
+		}
+		return a.quotaSvc.ImportAccounts(data)
 
 	case "quota.queryAccount":
 		var p struct {

@@ -48,8 +48,9 @@ func TestCanAutoQuery(t *testing.T) {
 		demos   []uint
 		want    bool
 	}{
-		{"普通 API 账号", Account{ID: 1, Provider: "deepseek"}, nil, nil, true},
-		{"示例账号", Account{ID: 2, Provider: "deepseek"}, nil, []uint{2}, false},
+		{"普通 API 账号", Account{ID: 1, Provider: "deepseek", Key: "sk-test"}, nil, nil, true},
+		{"示例账号", Account{ID: 2, Provider: "deepseek", Key: "sk-test"}, nil, []uint{2}, false},
+		{"没有 Key 的 API 账号", Account{ID: 6, Provider: "deepseek"}, nil, nil, false},
 		{"未登录浏览器账号", Account{ID: 3, Provider: "claude-web"}, sessionBrowser{hasSession: false}, nil, false},
 		{"已登录浏览器账号", Account{ID: 4, Provider: "claude-web"}, sessionBrowser{hasSession: true}, nil, true},
 		{"无浏览器能力", Account{ID: 5, Provider: "claude-web"}, nil, nil, false},

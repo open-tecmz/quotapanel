@@ -19,19 +19,27 @@
             </div>
           </a-button>
           <a-dropdown :trigger="['click']" placement="bottomRight">
-            <a-button
-              :disabled="accounts.length === 0"
-              :title="t('quota.account.moreActions')"
-              :aria-label="t('quota.account.moreActions')"
-            >
+            <a-button :title="t('quota.account.moreActions')" :aria-label="t('quota.account.moreActions')">
               <MoreHorizontal class="w-4 h-4" aria-hidden="true" />
             </a-button>
             <template #overlay>
               <a-menu @click="onHeaderAction">
-                <a-menu-item key="share">
+                <a-menu-item key="share" :disabled="accounts.length === 0">
                   <span class="inline-flex items-center gap-2">
                     <Share2 class="w-4 h-4" aria-hidden="true" />
                     {{ t('quota.account.share') }}
+                  </span>
+                </a-menu-item>
+                <a-menu-item key="export" :disabled="accounts.length === 0">
+                  <span class="inline-flex items-center gap-2">
+                    <Download class="w-4 h-4" aria-hidden="true" />
+                    {{ t('quota.account.exportAccounts') }}
+                  </span>
+                </a-menu-item>
+                <a-menu-item key="import">
+                  <span class="inline-flex items-center gap-2">
+                    <Upload class="w-4 h-4" aria-hidden="true" />
+                    {{ t('quota.account.importAccounts') }}
                   </span>
                 </a-menu-item>
               </a-menu>
@@ -108,12 +116,14 @@
       :hint="t('quota.account.sharePreviewHint')"
       @save="doSaveShare"
     />
+
+    <QuotaAccountExportModal v-model:open="exportOpen" :exporting="exporting" @export="doExport" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { message, Modal } from 'ant-design-vue'
-import { MoreHorizontal, Plus, RefreshCw, Share2, Wallet } from 'lucide-vue-next'
+import { Download, MoreHorizontal, Plus, RefreshCw, Share2, Upload, Wallet } from 'lucide-vue-next'
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -126,6 +136,7 @@ import { main } from '../api/main'
 import QuotaAccountCard from './QuotaAccount/QuotaAccountCard.vue'
 import QuotaAccountDetailModal from './QuotaAccount/QuotaAccountDetailModal.vue'
 import QuotaAccountModal from './QuotaAccount/QuotaAccountModal.vue'
+import QuotaAccountExportModal from './QuotaAccount/QuotaAccountExportModal.vue'
 import SharePreviewModal from './QuotaAccount/SharePreviewModal.vue'
 import { quotaCache } from '../cache/quota'
 import { renderCardScreenshot, renderShareImage } from '../utils/cardScreenshot'
@@ -150,6 +161,8 @@ const shareOpen = ref(false)
 const sharePng = ref('')
 const shareName = ref('')
 const shareSaving = ref(false)
+const exportOpen = ref(false)
+const exporting = ref(false)
 const website = ref('')
 
 // ── 卡片拖拽排序 ──────────────────────────────────────────────
@@ -391,7 +404,54 @@ function shareFileName(): string {
 }
 
 function onHeaderAction(info: { key: string | number }) {
-  if (String(info.key) === 'share') void doShare()
+  const key = String(info.key)
+  if (key === 'share') void doShare()
+  else if (key === 'export') doExportOpen()
+  else if (key === 'import') void doImport()
+}
+
+function doExportOpen() {
+  if (accounts.value.length === 0) return
+  exportOpen.value = true
+}
+
+async function doExport(includeKeys: boolean) {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const saved = await main.Call('quota.exportAccounts', { includeKeys })
+    if (saved) {
+      message.success(t('quota.account.exported'))
+      exportOpen.value = false
+    }
+  } catch (e: unknown) {
+    message.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function doImport() {
+  try {
+    const result = await main.Call('quota.importAccounts')
+    if (!result || result.cancelled) return
+    const summary = t('quota.account.importedSummary', {
+      imported: result.imported,
+      duplicates: result.skippedDuplicates,
+      unknown: result.skippedUnknownProviders,
+    })
+    if (result.imported > 0) {
+      await loadAccounts()
+      message.success(summary)
+      await doQueryAll()
+    } else if (result.skippedDuplicates > 0 || result.skippedUnknownProviders > 0) {
+      message.info(summary)
+    } else {
+      message.info(t('quota.account.importedNothing'))
+    }
+  } catch (e: unknown) {
+    message.error(e instanceof Error ? e.message : String(e))
+  }
 }
 
 async function doShare() {

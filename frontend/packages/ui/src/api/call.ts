@@ -208,6 +208,13 @@ export interface QuotaAccount {
   updatedAt: string
 }
 
+export interface QuotaImportResult {
+  cancelled?: boolean
+  imported: number
+  skippedDuplicates: number
+  skippedUnknownProviders: number
+}
+
 export interface QuotaWindow {
   key: string
   label: string
@@ -484,6 +491,8 @@ export interface CallMap {
     ret: QuotaAccount
   }
   'quota.deleteAccount': { args: { id: number }; ret: void }
+  'quota.exportAccounts': { args: { includeKeys: boolean }; ret: boolean }
+  'quota.importAccounts': { args: void; ret: QuotaImportResult }
   'quota.reorderAccounts': { args: { ids: number[] }; ret: void }
   'quota.queryAccount': { args: { id: number }; ret: QuotaSnapshot }
   'quota.testCustom': { args: { key: string }; ret: QuotaSnapshot }
