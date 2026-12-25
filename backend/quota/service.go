@@ -66,15 +66,20 @@ const humanVerificationPause = 30 * time.Minute
 // canAutoQuery 判断账号是否应参与自动全量查询：
 // 示例账号与「尚未登录的浏览器类账号」都跳过——前者凭证无效，
 // 后者查不出结果且会启动无头浏览器；单账号显式查询不受此限制。
+// 没有 Key 的 API 账号（例如从不含 Key 的导出文件导入、尚未补填）同样跳过。
 func (s *Service) canAutoQuery(acc *Account) bool {
 	if _, demo := s.demoAccounts[acc.ID]; demo {
 		return false
 	}
-	if p, ok := GetProvider(acc.Provider); ok && p.Info().Mode == ModeBrowser {
-		if s.browser == nil {
-			return false
-		}
-		if r, ok := s.browser.(sessionReporter); ok && !r.HasSession(acc.ID) {
+	if p, ok := GetProvider(acc.Provider); ok {
+		if p.Info().Mode == ModeBrowser {
+			if s.browser == nil {
+				return false
+			}
+			if r, ok := s.browser.(sessionReporter); ok && !r.HasSession(acc.ID) {
+				return false
+			}
+		} else if !p.Info().KeyOptional && strings.TrimSpace(acc.Key) == "" {
 			return false
 		}
 	}
