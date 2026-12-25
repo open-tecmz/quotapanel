@@ -22,6 +22,7 @@ export default {
     unpin: 'Открепить окно',
     pin: 'Закрепить окно',
     pinLabel: 'Закрепить',
+    feedback: 'Отзыв',
   },
   common: {
     yes: 'Да',

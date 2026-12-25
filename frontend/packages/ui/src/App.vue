@@ -4,10 +4,13 @@ import enUS from 'ant-design-vue/es/locale/en_US'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
 import { computed, getCurrentInstance, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { MessageSquare } from 'lucide-vue-next'
 import { EventsEmit, EventsOff, EventsOn, WindowSetAlwaysOnTop } from '../wailsjs/runtime/runtime'
+import { main } from './api/call'
 import AppSidebar from './components/AppSidebar.vue'
 import AppTitlebar from './components/AppTitlebar.vue'
 import CloseConfirmModal from './components/CloseConfirmModal.vue'
+import FeedbackModal from './components/FeedbackModal.vue'
 import UpdateDownloadModal from './components/UpdateDownloadModal.vue'
 import { useModuleConfig } from './config/module'
 import { useAppStore } from './stores/app'
@@ -28,6 +31,18 @@ const pinned = ref(false)
 function doTogglePin() {
   pinned.value = !pinned.value
   WindowSetAlwaysOnTop(pinned.value)
+}
+
+// 侧边栏反馈入口：地址来自应用配置，未配置时不显示入口。
+const feedbackUrl = ref('')
+const showFeedback = ref(false)
+async function loadFeedbackUrl() {
+  try {
+    const cfg = await main.Call('setting.getAppConfig')
+    feedbackUrl.value = String(cfg?.feedbackUrl || '')
+  } catch (error) {
+    console.warn('读取反馈地址失败:', error)
+  }
 }
 
 // ── Cmd/Ctrl+Shift+H 快速三连：打开调试面板 ─────────────────────────────────
@@ -102,6 +117,7 @@ const isNavLocked = ref(false)
 onMounted(async () => {
   window.addEventListener('keydown', onKeydownDebug)
   await appStore.initSettings()
+  await loadFeedbackUrl()
   appStore.loadUserInfo()
   
   trackVisit('Main')
@@ -210,6 +226,16 @@ onMounted(async () => {
     showCloseConfirm.value = false
     return true
   })
+  testActionSet('App.getFeedback', () => ({ url: feedbackUrl.value, open: showFeedback.value }))
+  testActionSet('App.openFeedback', () => {
+    if (!feedbackUrl.value) return false
+    showFeedback.value = true
+    return true
+  })
+  testActionSet('App.closeFeedback', () => {
+    showFeedback.value = false
+    return true
+  })
 
   // Backend requests window close (no default close action configured) → show confirmation
   EventsOn('window:closeRequested', () => {
@@ -262,6 +288,15 @@ onUnmounted(() => {
           >
             <template #bottom>
               
+              <button
+                v-if="feedbackUrl"
+                class="tab-button feedback-btn"
+                :title="appStore.t('sidebar.feedback')"
+                @click="showFeedback = true"
+              >
+                <MessageSquare :size="20" aria-hidden="true" />
+                <span class="tab-label">{{ appStore.t('sidebar.feedback') }}</span>
+              </button>
             </template>
           </AppSidebar>
 
@@ -276,6 +311,7 @@ onUnmounted(() => {
     
 
     <CloseConfirmModal v-model:open="showCloseConfirm" />
+    <FeedbackModal v-model:open="showFeedback" :url="feedbackUrl" />
     <UpdateDownloadModal />
   </ConfigProvider>
 </template>

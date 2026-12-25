@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { main } from '../api/call'
 
@@ -10,6 +10,8 @@ defineProps<{ open: boolean; url: string }>()
 const emit = defineEmits<{ 'update:open': [boolean] }>()
 
 const { t } = useI18n()
+// 多个实例同时挂载时（侧边栏与设置页都带入口），只响应自己的 iframe 发来的请求。
+const frameRef = ref<HTMLIFrameElement | null>(null)
 
 function reply(source: MessageEventSource | null, type: string, data: unknown) {
   if (source && 'postMessage' in source) {
@@ -46,6 +48,7 @@ async function sendLog(source: MessageEventSource | null) {
 }
 
 function onMessage(event: MessageEvent) {
+  if (event.source !== frameRef.value?.contentWindow) return
   const type = (event.data as { type?: string } | null)?.type
   if (!type) return
   if (type === 'FeedbackTicket:env') sendEnv(event.source)
@@ -67,7 +70,7 @@ onUnmounted(() => window.removeEventListener('message', onMessage))
     @update:open="emit('update:open', $event)"
   >
     <div class="feedback-frame">
-      <iframe v-if="url" :src="url" title="feedback"></iframe>
+      <iframe v-if="url" ref="frameRef" :src="url" title="feedback"></iframe>
     </div>
   </a-modal>
 </template>

@@ -32,6 +32,7 @@ export default {
     unpin: '取消置顶',
     pin: '窗口置顶',
     pinLabel: '置顶',
+    feedback: '反馈',
   },
   common: {
     yes: '是',

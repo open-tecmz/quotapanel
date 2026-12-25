@@ -32,6 +32,7 @@ export default {
     unpin: 'Unpin window',
     pin: 'Pin window',
     pinLabel: 'Pin',
+    feedback: 'Feedback',
   },
   common: {
     yes: 'Yes',
