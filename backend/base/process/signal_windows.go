@@ -31,9 +31,7 @@ func killProcess(cmd *exec.Cmd) error {
 
 	// On Windows, we use taskkill to kill the process tree
 	kill := exec.Command("taskkill", "/F", "/T", "/PID", strconv.Itoa(cmd.Process.Pid))
-	kill.SysProcAttr = &syscall.SysProcAttr{
-		HideWindow: true,
-	}
+	HideWindow(kill)
 	err := kill.Run()
 	if err != nil {
 		// Fallback to direct kill

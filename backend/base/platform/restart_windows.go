@@ -5,6 +5,8 @@ package platform
 import (
 	"os"
 	"os/exec"
+
+	"quotapanel/backend/base/process"
 )
 
 // RestartApp relaunches the app after a short delay: the current process must exit
@@ -15,5 +17,7 @@ func RestartApp() {
 		return
 	}
 	command := "ping -n 2 127.0.0.1 >nul & start \"\" \"" + exe + "\""
-	_ = exec.Command("cmd", "/c", command).Start()
+	cmd := exec.Command("cmd", "/c", command)
+	process.HideWindow(cmd)
+	_ = cmd.Start()
 }

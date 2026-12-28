@@ -23,6 +23,7 @@ import (
 	"quotapanel/backend/base/llm"
 	"quotapanel/backend/base/llmpx"
 	"quotapanel/backend/base/logging"
+	"quotapanel/backend/base/process"
 	"quotapanel/backend/base/service"
 	"quotapanel/backend/base/store"
 	"quotapanel/backend/base/updater"
@@ -325,6 +326,7 @@ func (a *App) getSystemVersion() map[string]string {
 		cmd = exec.Command("cmd", "/c", "ver")
 	}
 	if cmd != nil {
+		process.HideWindow(cmd)
 		if output, err := cmd.Output(); err == nil {
 			info["osVersion"] = strings.TrimSpace(string(output))
 		} else {
@@ -743,7 +745,9 @@ func getPlatformVersion() string {
 			return strings.TrimSpace(string(out))
 		}
 	case "windows":
-		out, err := exec.Command("cmd", "/c", "ver").Output()
+		cmd := exec.Command("cmd", "/c", "ver")
+		process.HideWindow(cmd)
+		out, err := cmd.Output()
 		if err == nil {
 			s := string(out)
 			if start := strings.Index(s, "[Version "); start != -1 {

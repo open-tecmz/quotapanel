@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+
+	"quotapanel/backend/base/process"
 )
 
 // installPlatform stages the new executable and starts a detached batch script.
@@ -64,6 +66,7 @@ func installPlatform(ctx context.Context, asset Asset, downloaded string, opts I
 	}
 
 	cmd := exec.Command("cmd", "/c", script)
+	process.HideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		os.Remove(script)
 		return InstallResult{}, fmt.Errorf("start update helper: %w", err)

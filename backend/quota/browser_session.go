@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"quotapanel/backend/base/logging"
+	"quotapanel/backend/base/process"
 
 	"github.com/gorilla/websocket"
 )
@@ -100,7 +101,9 @@ func (m *BrowserSessionManager) WindowOpen(id uint) bool {
 // 部分站点登录窗口关闭后进程可能残留，导致后续无头会话因 profile 被锁而启动失败。
 func killProfileBrowsers(profile string) {
 	if runtime.GOOS == "windows" {
-		_ = exec.Command("taskkill", "/F", "/FI", profileTaskkillFilter(profile)).Run()
+		cmd := exec.Command("taskkill", "/F", "/FI", profileTaskkillFilter(profile))
+		process.HideWindow(cmd)
+		_ = cmd.Run()
 		return
 	}
 	_ = exec.Command("pkill", "-f", profileProcessPattern(profile)).Run()
@@ -283,7 +286,9 @@ var browserVersionPattern = regexp.MustCompile(`(\d+)\.\d+\.\d+\.\d+`)
 // buildBrowserUserAgent 按浏览器版本号拼出标准 UA：
 // Chrome 的 UA 只带主版本号（如 Chrome/156.0.0.0），补零与真实浏览器保持一致。
 func buildBrowserUserAgent(path string) string {
-	out, err := exec.Command(path, "--version").Output()
+	cmd := exec.Command(path, "--version")
+	process.HideWindow(cmd)
+	out, err := cmd.Output()
 	if err != nil {
 		return ""
 	}
@@ -338,6 +343,7 @@ func (m *BrowserSessionManager) Open(id uint, pageURL string) error {
 	cleanProfileLocks(profile)
 	args := withUserAgent(path, "--app="+pageURL, "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check")
 	cmd := exec.Command(path, args...)
+	process.HideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf(T("error.browser.failed-to-open-login-window"), err)
 	}
@@ -547,6 +553,7 @@ func (m *BrowserSessionManager) ensureTarget(acc *browserAccount, profile string
 	killProfileBrowsers(profile)
 	cleanProfileLocks(profile)
 	cmd := exec.Command(path, withUserAgent(path, "--headless=new", "--disable-gpu", "--user-data-dir="+profile, "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--no-first-run", "about:blank")...)
+	process.HideWindow(cmd)
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}

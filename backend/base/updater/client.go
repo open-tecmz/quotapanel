@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"quotapanel/backend/base/process"
 )
 
 const (
@@ -83,7 +85,9 @@ func osVersion() string {
 			return strings.TrimSpace(string(out))
 		}
 	case "windows":
-		if out, err := exec.Command("cmd", "/c", "ver").Output(); err == nil {
+		cmd := exec.Command("cmd", "/c", "ver")
+		process.HideWindow(cmd)
+		if out, err := cmd.Output(); err == nil {
 			return strings.TrimSpace(string(out))
 		}
 	}
