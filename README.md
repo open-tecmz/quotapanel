@@ -72,6 +72,7 @@ Account details, API keys and browser sessions stay on your machine. The app que
 | DeepSeek API | API key | Open platform balance |
 | Kimi API | API key | Open platform balance |
 | OpenRouter | API key | Consumption and limits for the current key |
+| Deftrouter | API key | Spendable Credits after pending reservations, wallet balance where visible, and key usage and allowance |
 | OpenAI API | Admin key | Organization API cost over the last 30 days |
 | Antigravity | Local sign-in files (key optional) | Gemini and Claude 5-hour and weekly quota |
 | Alibaba Cloud Coding Plan | API key | 5-hour, weekly and monthly quota |
