@@ -71,6 +71,7 @@ Account details, API keys and browser sessions stay on your machine. The app que
 | Command Goat | API key | Account, plan and window usage |
 | DeepSeek API | API key | Open platform balance |
 | Kimi API | API key | Open platform balance |
+| [Infron](https://infron.ai/docs/billing-apis/credits/get-remaining-credits) | Inference API key | Account credit balance shared by keys for the same account |
 | OpenRouter | API key | Consumption and limits for the current key |
 | OpenAI API | Admin key | Organization API cost over the last 30 days |
 | Antigravity | Local sign-in files (key optional) | Gemini and Claude 5-hour and weekly quota |

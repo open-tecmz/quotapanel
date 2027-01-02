@@ -71,6 +71,7 @@
 | Command Goat | API Key | 账号、套餐与窗口用量 |
 | DeepSeek API | API Key | 开放平台余额 |
 | Kimi API | API Key | 开放平台余额 |
+| [Infron](https://infron.ai/docs/billing-apis/credits/get-remaining-credits) | 推理 API Key | 账号积分余额，同一账号下的密钥共用 |
 | OpenRouter | API Key | 当前 Key 的消费与限额 |
 | OpenAI API | Admin Key | 组织近 30 天的 API 费用 |
 | Antigravity | 本机登录文件（可留空） | Gemini 与 Claude 的 5 小时、每周额度 |
